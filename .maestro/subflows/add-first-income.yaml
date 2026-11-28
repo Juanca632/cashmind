@@ -8,6 +8,7 @@ appId: com.juancrestrepo.cashmind
 - tapOn:
     text: "Add income"
     index: 1
+# "Available" is shown even before any income, so wait for the Overview, which needs income.
 - extendedWaitUntil:
-    visible: "Available"
+    visible: "Overview"
     timeout: 10000

@@ -76,11 +76,11 @@ describe('Create my pockets, with what I already have', () => {
     expect(screen.getByText('Overview')).toBeOnTheScreen();
   });
 
-  it('No income this month: the sheet still lists the pockets, and "Main" has no figure', async () => {
+  it('No income this month: the sheet lists the pockets, and "Main" shows its Available (0,00 € on a new phone)', async () => {
     await startApp({ today: TODAY, pockets: [{ name: 'Japan trip', startingCents: 150000 }] });
     expect(screen.queryByText('See pockets ›')).not.toBeOnTheScreen();
 
-    expect(await spaceRows()).toEqual(['Main', expect.stringMatching(/^Japan trip, 1.500,00.€$/)]);
+    expect(await spaceRows()).toEqual([expect.stringMatching(/^Main, 0,00.€$/), expect.stringMatching(/^Japan trip, 1.500,00.€$/)]);
   });
 
   it('No pockets: the sheet lists only "Main", no "In pockets" line, and a "New pocket" button', async () => {
@@ -598,7 +598,8 @@ describe('My savings so far move into pockets', () => {
   it('Nothing changes elsewhere: entries keep date, amount and note, and the month figures stay the same', async () => {
     await startAppOnReleasedVersion(TODAY, 8, V8_DATA);
 
-    await expectAvailable('3 837,50 €');
+    // 3 837,50 of November's own figures minus the 300,00 saved in October, carried in (035).
+    await expectAvailable('3 537,50 €');
     expect(tile('Income').getByText(exactText('4 000 €'))).toBeOnTheScreen();
     expect(tile('Spent').getByText(exactText('12,50 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();

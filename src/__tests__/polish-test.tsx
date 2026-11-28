@@ -157,15 +157,20 @@ describe('Notice when the month is overspent', () => {
     expect(redLayerOpacity()).toBe(1);
   });
 
-  it('No income: a month with expenses but no income stays green', async () => {
+  it('No income: a month with expenses but no income shows -50,00 € and a red card (035)', async () => {
     await startApp({ today: TODAY, entries: [spending(5000)] });
 
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
-    const card = screen.getByText("Add this month's income").parent!.parent as unknown as {
-      children: { props: { style: unknown } }[];
-    };
-    const layer = StyleSheet.flatten(card.children[0].props.style as never) as { opacity: number };
-    expect(layer.opacity).toBe(0);
+    expect(shownLeft()).toBe(-5000);
+    expect(redLayerOpacity()).toBe(1);
+  });
+
+  it('No income: money carried in keeps the card green', async () => {
+    await startApp({ today: TODAY, entries: [{ date: '2026-10-01', kind: 'income', amountCents: 50000, note: 'Old pay' }] });
+
+    expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
+    expect(shownLeft()).toBe(50000);
+    expect(redLayerOpacity()).toBe(0);
   });
 
   it('A normal month is green', async () => {
@@ -230,7 +235,7 @@ describe('The app feels smooth: edge cases', () => {
       today: TODAY,
       entries: [salary(200000), { date: '2026-10-01', kind: 'income', amountCents: 50000, note: 'Old pay' }],
     });
-    await expectAvailable('2 000,00 €');
+    await expectAvailable('2 500,00 €'); // 2 000 of November + the 500 October ended with
 
     await press(/^Month:/);
     await press('Oct');

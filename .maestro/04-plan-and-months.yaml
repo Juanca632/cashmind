@@ -25,7 +25,7 @@ appId: com.juancrestrepo.cashmind
 - assertVisible: ".*600.€ of this month.*2.000.*"
 - tapOn: "Save plan"
 - extendedWaitUntil:
-    visible: "Available"
+    visible: "Overview"
     timeout: 10000
 # Changing the plan changes the goal, never Available: still 1 100,00.
 - assertVisible: ".*of 600.€.*"
@@ -38,6 +38,8 @@ appId: com.juancrestrepo.cashmind
 - assertVisible: "Back to current month"
 - assertNotVisible: "My plan"
 - assertVisible: "Add this month's income"
+# Nothing earlier was recorded, so the month starts from 0,00.
+- assertVisible: ".*Available.*0,00.€.*"
 - tapOn: "Add income"
 - tapOn: "Amount"
 - inputText: "1500"
@@ -45,13 +47,15 @@ appId: com.juancrestrepo.cashmind
 - tapOn:
     text: "Add income"
     index: 1
-# My plan is not shown in a past month, so wait for the way back.
+# My plan is not shown in a past month, so wait for the Overview that the new income brings.
 - extendedWaitUntil:
-    visible: "Back to current month"
+    visible: "Overview"
     timeout: 10000
 - assertVisible: ".*of 300.€.*"
+- assertVisible: ".*Available.*1.500,00.€.*"
 - tapOn: "Back to current month"
 - extendedWaitUntil:
     visible: "My plan"
     timeout: 10000
-- assertVisible: ".*Available.*1.100,00.€.*"
+# The 1 500,00 left in that December is carried into the current month: 1 100 + 1 500.
+- assertVisible: ".*Available.*2.600,00.€.*"

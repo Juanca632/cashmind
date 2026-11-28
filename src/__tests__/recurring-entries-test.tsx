@@ -190,8 +190,8 @@ describe('US2 New month starts filled in', () => {
     await act(async () => {
       jest.advanceTimersByTime(500);
     });
-    // 2 000 income - 900 rent = 1 100; the 400 goal is not taken out
-    expect(screen.getByLabelText(/^Available: 1[\s\u00a0\u202f]100,00.€/)).toBeOnTheScreen();
+    // November's 1 100 carried + 2 000 income - 900 rent = 2 200; the 400 goal is not taken out
+    expect(screen.getByLabelText(/^Available: 2[\s\u00a0\u202f]200,00.€/)).toBeOnTheScreen();
   });
 
   it('Once per month: opening the app again in December adds nothing a second time', async () => {

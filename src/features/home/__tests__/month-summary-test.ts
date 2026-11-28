@@ -1,4 +1,4 @@
-import { monthFigures, monthSummary } from '../month-summary';
+import { carriedInto, monthFigures, monthSummary } from '../month-summary';
 
 const totals = (income: number, savings: number, expense: number) => ({ income, savings, expense });
 
@@ -9,6 +9,7 @@ describe('Available is the money not yet spent or saved (034 Story 1)', () => {
       saved: 0,
       spent: 0,
       goal: 40000,
+      carried: 0,
       available: 200000,
     });
   });
@@ -102,5 +103,57 @@ describe('Pesos never show cents: available (032, 034)', () => {
     expect(monthFigures(entries, [], 20, '2026-11', 100).goal).toBe(24691300);
     expect(monthFigures(entries, [], 20, '2026-11', 100).available).toBe(113456700);
     expect(monthFigures(entries, [], 20, '2026-11').goal).toBe(24691340);
+  });
+});
+
+const inc = (date: string, amountCents: number) => ({ kind: 'income' as const, amountCents, pocketId: null, date });
+const exp = (date: string, amountCents: number, pocketId: number | null = null) => ({ kind: 'expense' as const, amountCents, pocketId, date });
+const sav = (date: string, amountCents: number) => ({ kind: 'savings' as const, amountCents, pocketId: null, date });
+
+describe('What is left carries into the next month (035 Story 1)', () => {
+  it('Carry: November with 2000 income, 1500 spent, 200 saved carries 300,00 \u20ac into December', () => {
+    const november = [inc('2026-11-01', 200000), exp('2026-11-10', 150000), sav('2026-11-12', 20000)];
+    expect(carriedInto(november, [], '2026-12')).toBe(30000);
+  });
+
+  it('Carry: December shows 2000,00 \u20ac available (300 + 2100 - 400)', () => {
+    const december = [inc('2026-12-01', 210000), exp('2026-12-03', 40000)];
+    expect(monthFigures(december, [], 20, '2026-12', 1, 30000).available).toBe(200000);
+    expect(monthFigures(december, [], 20, '2026-12', 1, 30000).carried).toBe(30000);
+  });
+
+  it('Goal from new income only: the 20 % goal is 420,00 \u20ac, the carried 300,00 \u20ac is not counted', () => {
+    const december = [inc('2026-12-01', 210000), exp('2026-12-03', 40000)];
+    expect(monthFigures(december, [], 20, '2026-12', 1, 30000).goal).toBe(42000);
+  });
+
+  it('Negative carries too: -100,00 \u20ac and 1000,00 \u20ac income show 900,00 \u20ac', () => {
+    const november = [inc('2026-11-01', 100000), exp('2026-11-05', 110000)];
+    expect(carriedInto(november, [], '2026-12')).toBe(-10000);
+    expect(monthFigures([inc('2026-12-01', 100000)], [], 20, '2026-12', 1, -10000).available).toBe(90000);
+  });
+
+  it('Over many months: 50 + 20 - 10 = 60,00 \u20ac before December own entries', () => {
+    const history = [
+      inc('2026-09-01', 100000), exp('2026-09-02', 95000),
+      inc('2026-10-01', 100000), exp('2026-10-02', 88000), sav('2026-10-03', 10000),
+      inc('2026-11-01', 100000), exp('2026-11-02', 100500), sav('2026-11-03', 500),
+    ];
+    expect(carriedInto(history, [], '2026-12')).toBe(6000);
+    expect(carriedInto(history, [], '2026-10')).toBe(5000);
+  });
+
+  it('Pocket expenses and old moves: pocket expenses never count, moves into Main dated before carry on', () => {
+    const entries = [inc('2026-11-01', 100000), exp('2026-11-02', 30000, 7), exp('2026-11-03', 20000)];
+    const moves = [
+      { date: '2026-11-15', toPocketId: null, amountCents: 5000 },
+      { date: '2026-11-16', toPocketId: 7, amountCents: 9000 },
+      { date: '2026-12-02', toPocketId: null, amountCents: 4000 },
+    ];
+    expect(carriedInto(entries, moves, '2026-12')).toBe(85000);
+  });
+
+  it('Nothing recorded carries 0', () => {
+    expect(carriedInto([], [], '2026-12')).toBe(0);
   });
 });

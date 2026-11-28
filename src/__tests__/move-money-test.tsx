@@ -107,13 +107,13 @@ describe('Stored moves into Main keep counting (031 Story 2, FR-004)', () => {
     await expectBalance('700,00 €');
   });
 
-  it('Still counted: a past month keeps its figure (a move dated in October lifts October, not November)', async () => {
+  it('Still counted: a move dated in October lifts October and, carried on, November', async () => {
     await startApp({
       ...setup,
       entries: [salary, rent, { date: '2026-10-01', kind: 'income', amountCents: 100000, note: 'Oct pay' }],
       moves: [{ ...toMain, date: '2026-10-20' }],
     });
-    await expectAvailable('200,00 €');
+    await expectAvailable('1 500,00 €'); // 200 of November + the 1 300 October ended with
     await press(/^Month:/);
     await press('Oct');
     await expectAvailable('1 300,00 €');
@@ -606,11 +606,11 @@ describe('Edge cases of moving money', () => {
     expect(screen.getByRole('button', { name: 'Delete pocket' })).toBeOnTheScreen();
   });
 
-  it('Month without income: the card keeps asking for income, and the moved money counts once the month has income', async () => {
+  it('Month without income: the card asks for income and already shows the moved money, which stays counted once income is added', async () => {
     await startApp({ today: TODAY, plans: NO_GOAL, pockets: [emergency], moves: [toMain] });
 
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
+    await expectAvailable('300,00 €');
 
     await press('Add income');
     await type('Amount', '1000');
@@ -656,7 +656,7 @@ describe('Edge cases of moving money', () => {
   it('Main\'s list: a move into Main dated in another month is not in this month\'s list', async () => {
     await startApp({ ...setup, moves: [{ ...toMain, date: '2026-10-20' }] });
     expect(screen.queryByText(partialText('From Emergency fund'))).not.toBeOnTheScreen();
-    await expectAvailable('200,00 €');
+    await expectAvailable('500,00 €'); // 200 of November + the 300 moved in October, carried on
   });
 
   it('Quick add and monthly entries ignore moves: three moves with the same note suggest nothing and make no monthly item', async () => {

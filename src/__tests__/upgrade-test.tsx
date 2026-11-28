@@ -38,7 +38,7 @@ describe('App updates: opening the app on a database left by released version 3'
     expect(tile('Spent').getByText(exactText('950 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
-    await expectAvailable('900,00 €');
+    await expectAvailable('2 900,00 €'); // 900 of November + the 2 000 September ended with
     expect(screen.getByText('Rent')).toBeOnTheScreen();
     expect(screen.getByText('Cinema')).toBeOnTheScreen();
   });
