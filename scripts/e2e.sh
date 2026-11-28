@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the Maestro smoke suite on the Android emulator in one go (see .maestro/README.md).
 # Usage: scripts/e2e.sh <path-to-release-candidate.apk>
-# Claude runs in WSL and drives the Windows emulator. The log and the flows' screenshots go to
-# /tmp/cashmind-e2e-<time>/, outside the repo.
+# Claude runs in WSL and drives the Windows emulator. The log goes to /tmp/cashmind-e2e-<time>/;
+# Maestro keeps each run's screenshots under ~/.maestro/tests/<run>/. Both are outside the repo.
 set -euo pipefail
 
 APK=${1:?Usage: scripts/e2e.sh <apk>}
@@ -29,7 +29,7 @@ check_memory() {
 command -v powershell.exe >/dev/null || { echo "powershell.exe not found: run this from WSL on the Windows PC."; exit 2; }
 
 # Only ever the emulator: a real phone plugged in must never be wiped.
-emulator_serial() { adb devices | awk '/^emulator-[0-9]+\tdevice$/ { print $1; exit }'; }
+emulator_serial() { adb devices | tr -d '\r' | awk '/^emulator-[0-9]+\tdevice$/ { print $1; exit }'; }
 
 SERIAL=$(emulator_serial)
 if [ -z "$SERIAL" ]; then
@@ -38,13 +38,13 @@ if [ -z "$SERIAL" ]; then
   log "Starting the emulator (quick boot)"
   powershell.exe -NoProfile -Command "Start-Process -FilePath '$EMULATOR' -ArgumentList '-avd','$AVD','-memory','2048','-no-boot-anim','-no-audio' -WindowStyle Minimized"
 fi
-for _ in $(seq 1 180); do
+for _ in $(seq 1 300); do
   SERIAL=$(emulator_serial)
   if [ -n "$SERIAL" ] && [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
   SERIAL=
   sleep 2
 done
-[ -n "$SERIAL" ] || { log "STOP: the emulator did not boot within 6 minutes."; exit 2; }
+[ -n "$SERIAL" ] || { log "STOP: the emulator did not boot within 10 minutes."; exit 2; }
 export ANDROID_SERIAL=$SERIAL
 log "Emulator ready: $SERIAL"
 
@@ -62,5 +62,5 @@ adb -s "$SERIAL" shell cmd uimode night no >/dev/null
 
 check_memory 0.9
 if [ "$status" -eq 0 ]; then log "PASS: every flow passed"; else log "FAIL: see $LOG and ~/.maestro/tests/"; fi
-log "Log and screenshots: $RUN. The emulator is left running for the rest of the release."
+log "Log: $LOG. Screenshots: the newest runs under ~/.maestro/tests/. The emulator is left running for the rest of the release."
 exit "$status"

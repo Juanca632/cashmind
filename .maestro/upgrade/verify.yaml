@@ -19,4 +19,6 @@ appId: com.juancrestrepo.cashmind
 - assertVisible: "Trip.*30,00.€.*"
 - assertVisible: ".*In pockets.*60,00.€.*"
 - back
-- assertVisible: "My plan"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP
