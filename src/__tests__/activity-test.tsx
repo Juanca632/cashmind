@@ -52,6 +52,19 @@ describe('Home stays short', () => {
     expect(seeAll(8)).toBeOnTheScreen();
   });
 
+  it('Savings tile: it filters the short list to savings and "See all" opens Activity with the Savings filter', async () => {
+    await startApp({ today: TODAY, entries: [salary, ...spends(6), ...Array.from({ length: 6 }, (_, i) => ({ date: '2026-11-02', kind: 'savings', amountCents: 1000, note: `Piggy ${i + 1}` }) as const)] });
+    await press(/^Savings/);
+
+    expect(has('Piggy 6')).toBe(true);
+    expect(has('Spend 06')).toBe(false);
+    await press('See all 6 entries');
+
+    expect(screen.getByRole('button', { name: 'Savings' })).toBeSelected();
+    expect(has('Piggy 6')).toBe(true);
+    expect(has('Spend 06')).toBe(false);
+  });
+
   it('New entry: adding one dated today puts it on top, drops the oldest of the 5 and raises the count', async () => {
     await startApp({ today: TODAY, entries: [salary, ...spends(5)] });
     expect(seeAll(6)).toBeOnTheScreen();

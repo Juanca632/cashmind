@@ -84,7 +84,7 @@ export function partialText(text: string): RegExp {
   return new RegExp(escaped);
 }
 
-/** The wide Savings block of home's Overview (034): goal progress only, never a button. */
+/** The wide Savings block of home's Overview (034): goal progress; a button that filters the list to savings (001 FR-009). */
 export const savingsBlock = () => within(screen.getByLabelText(/^Savings$/));
 /** Matches the block's "<saved> of <goal>" text by its saved part, e.g. savedPart('150 €'). */
 export const savedPart = (saved: string) => new RegExp(`^${partialText(saved).source}\\sof\\s`);

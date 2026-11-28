@@ -2,10 +2,11 @@ import { Feather } from '@react-native-vector-icons/feather';
 import { StyleSheet, View } from 'react-native';
 
 import { useMoney } from '@/shared/hooks/use-money';
-import { BORDER_WIDTH, IconSize, Layout, Radius } from '@/shared/theme/theme';
+import { BORDER_WIDTH, elevation, IconSize, Layout, Radius } from '@/shared/theme/theme';
 import { useTheme } from '@/shared/theme/use-theme';
 import { KIND_ICONS } from '@/shared/ui/kind-badge';
 import { GoalBar } from '@/shared/ui/goal-bar';
+import { PressableScale } from '@/shared/ui/pressable-scale';
 import { ThemedText } from '@/shared/ui/themed-text';
 
 type SavingsCardProps = {
@@ -13,14 +14,17 @@ type SavingsCardProps = {
   goalCents: number;
   /** Only the current month says how much is still to save; a past month can no longer change. */
   isCurrentMonth: boolean;
+  /** Whether home's list shows only savings. */
+  selected: boolean;
+  onSelect: () => void;
 };
 
 /**
  * The month's savings in one wide block under the income and spent tiles: what was saved against
- * the goal, as information only (specs/034-available-money). The goal is never taken out of
- * Available and the block is not a button; saving is done with Save, in a pocket or the entry form.
+ * the goal, as information only; the goal is never taken out of Available (specs/034-available-money).
+ * Like those tiles, tapping it lists only that kind of entry.
  */
-export function SavingsCard({ savedCents, goalCents, isCurrentMonth }: SavingsCardProps) {
+export function SavingsCard({ savedCents, goalCents, isCurrentMonth, selected, onSelect }: SavingsCardProps) {
   const money = useMoney();
   const theme = useTheme();
   const ink = theme.kindInk.savings;
@@ -35,11 +39,18 @@ export function SavingsCard({ savedCents, goalCents, isCurrentMonth }: SavingsCa
         : null;
 
   return (
-    <View
-      accessible
+    <PressableScale
+      accessibilityRole="button"
       accessibilityLabel="Savings"
       accessibilityValue={{ text: [figure, status].filter(Boolean).join(', ') }}
-      style={[styles.card, { backgroundColor: theme.kindTint.savings }]}>
+      accessibilityState={{ selected }}
+      onPress={onSelect}
+      style={[
+        styles.card,
+        // Tapped to filter the list, so it floats like the income and spent tiles.
+        elevation(theme, 'raised'),
+        { backgroundColor: theme.kindTint.savings, borderColor: selected ? ink : 'transparent' },
+      ]}>
       <View style={styles.row}>
         <Feather name={KIND_ICONS.savings} size={IconSize.small} color={ink} />
         <ThemedText type="smallBold" style={[styles.grow, { color: ink }]}>
@@ -55,13 +66,12 @@ export function SavingsCard({ savedCents, goalCents, isCurrentMonth }: SavingsCa
           {status}
         </ThemedText>
       ) : null}
-    </View>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderColor: 'transparent',
     borderRadius: Radius.card,
     borderWidth: BORDER_WIDTH,
     gap: Layout.itemGap,

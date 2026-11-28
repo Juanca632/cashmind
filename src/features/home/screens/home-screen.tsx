@@ -108,7 +108,7 @@ function HomeMonth({ today }: { today: Date }) {
   const previousIncome = usePreviousIncome(month, refresh);
   const moves = useMoves();
   // Which kind of entry the list is showing; null shows all of them.
-  const [selected, setSelected] = useState<TileKind | null>(null);
+  const [selected, setSelected] = useState<EntryKind | null>(null);
   // A repeat is tied to the month and its income as loaded: once the reload shows the new income
   // (or the month changes) the key changes, so a tap made before the reload cannot record it twice.
   const loadedIncome = entries.status === 'ready' ? totalsByKind(entries.data).income : 0;
@@ -135,7 +135,8 @@ function HomeMonth({ today }: { today: Date }) {
   // Moves into Main show in the whole list only, not when one kind is picked.
   const lines = selected === null ? mainMoveLines(moves.data, month) : [];
   const list = firstEntries(mergeByDate(entriesOfKind(counted, selected), lines), HOME_LIST_SIZE);
-  const split = selected ? categorySplit(counted, selected) : [];
+  // Savings keep no category of their own, so only income and spending show "By category".
+  const split = selected && selected !== 'savings' ? categorySplit(counted, selected) : [];
 
   async function repeatIncome(amountCents: number) {
     if (repeatedFor.current === repeatKey) return;
@@ -153,8 +154,6 @@ function HomeMonth({ today }: { today: Date }) {
     Alert.alert('Something went wrong', result.message);
   }
   const toggle = (kind: EntryKind) => {
-    // Only the income and spent tiles filter; savings are one block showing the goal's progress (specs/034-available-money).
-    if (kind === 'savings') return;
     hapticTick();
     setSelected(kind === selected ? null : kind);
   };
@@ -221,7 +220,13 @@ function HomeMonth({ today }: { today: Date }) {
               <KindTile kind="expense" title="Spent" value={money.formatCompact(summary.spent)} detail="this month" selected={selected} onSelect={toggle} />
             </View>
             {/* The savings goal as progress only: it is never taken out of Available (specs/034-available-money). */}
-            <SavingsCard savedCents={summary.saved} goalCents={summary.goal} isCurrentMonth={month === currentMonth} />
+            <SavingsCard
+              savedCents={summary.saved}
+              goalCents={summary.goal}
+              isCurrentMonth={month === currentMonth}
+              selected={selected === 'savings'}
+              onSelect={() => toggle('savings')}
+            />
           </View>
         ) : null}
 
@@ -311,16 +316,14 @@ function SpendingPaceSection({ pace, month }: { pace: SpendingPace; month: strin
   );
 }
 
-/** The kinds home's tiles filter the list by. */
-type TileKind = Exclude<EntryKind, 'savings'>;
-
 /** Tile and filter titles; expenses read as what was spent. */
-const TILE_TITLES: Record<TileKind, string> = {
+const TILE_TITLES: Record<EntryKind, string> = {
   income: KIND_LABELS.income,
+  savings: KIND_LABELS.savings,
   expense: 'Spent',
 };
 
-function emptyListText(selected: TileKind | null, isPast: boolean): string {
+function emptyListText(selected: EntryKind | null, isPast: boolean): string {
   if (selected) return EMPTY_KIND_TEXTS[selected];
   if (isPast) return 'Nothing was recorded this month.';
   return 'Record what you earn, spend and save.';

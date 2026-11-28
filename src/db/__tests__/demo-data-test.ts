@@ -55,7 +55,7 @@ describe('Demo data', () => {
     expect(await count()).toBe(before);
   });
 
-  it('The month two before the current one shows a negative left to spend', async () => {
+  it('The month two before the current one shows a negative Available', async () => {
     const db = await seeded(new Date(2026, 10, 9, 12));
     const total = async (kind: string) =>
       (await db.getAllAsync("SELECT COALESCE(SUM(amount_cents), 0) AS n FROM entry WHERE substr(date, 1, 7) = '2026-09' AND kind = ?", kind))[0].n as number;

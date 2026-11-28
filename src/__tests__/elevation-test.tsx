@@ -42,6 +42,13 @@ describe('One rule for shadows', () => {
     }
   });
 
+  it('Three levels: the Savings block is a button raised like the Income and Spent tiles', async () => {
+    await startApp({ today: TODAY, entries: [income(100000), ...spends(1)] });
+    const block = shadowOf(screen.getByRole('button', { name: /^Savings/ }));
+    expect(block).toBe(shadowOf(screen.getByRole('button', { name: 'Spent' })));
+    expect(block).toBe(LIGHT.shadow.raised);
+  });
+
   it('Three levels: the month card pill "Add income" is flat', async () => {
     await startApp({ today: TODAY, entries: [] });
     expect(shadowOf(screen.getByRole('button', { name: 'Add income' }))).toBeUndefined();
