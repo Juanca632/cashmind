@@ -30,12 +30,12 @@ appId: com.juancrestrepo.cashmind
 - tapOn: "Space: Main, change"
 - tapOn: "Rainy day.*"
 - tapOn: "Move"
-- tapOn: "Trip"
+# To already defaults to the first pocket other than From (Trip); tapping "Trip" would hit the From chip.
 - tapOn: "Amount"
 - inputText: "20"
 - tapOn: "Move"
 - extendedWaitUntil:
-    visible: "My plan"
+    visible: "Balance.*"
     timeout: 10000
 - runFlow: ../subflows/show-main.yaml
 # 2000 - 12,50 - 50 - 10 = 1 927,50 (the move changes no Main figure).

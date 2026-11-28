@@ -28,7 +28,7 @@ The flows run on the release candidate: the production APK built from `develop` 
 
 1. Get the APK: the developer gives a path, or take the newest finished production build from `npx eas-cli@latest build:list --platform android --limit 3 --json --non-interactive` and download its `artifacts.buildUrl` to `/tmp`. Never build it yourself.
 2. On the emulator only (never a real phone). Adb is Windows' `adb.exe`; the script installs the APK for you.
-3. Run `scripts/e2e.sh <apk>`. It reinstalls the app, runs flow 01 in light mode and flow 02 in dark mode, and writes the log and the flows' screenshots to `/tmp/cashmind-e2e-<time>/`. Maestro takes about 3 minutes. Read only the log's last lines unless something failed.
+3. Run `scripts/e2e.sh <apk>`. It reinstalls the app, runs flow 01 in light mode and flow 02 in dark mode, and writes the log to `/tmp/cashmind-e2e-<time>/run.log`; Maestro keeps the screenshots under `~/.maestro/tests/<run>/`. Maestro takes about 3 minutes. Read only the log's last lines unless something failed.
 4. Upgrade check, only if `src/db/migrations.ts` changed since the tag (first `export ANDROID_SERIAL=<the emulator-NNNN serial from adb devices>` so adb and Maestro never touch a real phone): `gh release download <tag> --pattern '*.apk' --dir /tmp/prev`, uninstall the app, install the previous APK, run `maestro test .maestro/upgrade/seed.yaml`, then `adb install -r` the RC and run `maestro test .maestro/upgrade/verify.yaml`.
 5. When a flow fails, do not rerun it blindly. Read the failing step, look at the screenshot and screen hierarchy Maestro saves under `~/.maestro/tests/<run>/`, and report it. Rerun a failed flow at most once (`maestro test .maestro/<file>`), to tell a flaky step from a real failure.
 

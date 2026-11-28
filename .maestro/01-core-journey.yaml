@@ -86,13 +86,13 @@ appId: com.juancrestrepo.cashmind
 - tapOn: "Rainy day.*"
 - tapOn: "Move"
 - assertVisible: "Move money"
-- tapOn: "Trip"
+# To already defaults to the first pocket other than From (Trip); tapping "Trip" would hit the From chip.
 - tapOn: "Amount"
 - inputText: "20"
 - takeScreenshot: move-screen
 - tapOn: "Move"
 - extendedWaitUntil:
-    visible: "My plan"
+    visible: "Balance.*"
     timeout: 10000
 # Back to Main: a move between pockets changes no Main figure.
 - runFlow: subflows/show-main.yaml
@@ -118,7 +118,9 @@ appId: com.juancrestrepo.cashmind
 - assertVisible: "Trip.*30,00.€.*"
 - assertVisible: ".*In pockets.*60,00.€.*"
 - back
-- assertVisible: "My plan"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP
 - tapOn: "My plan"
 - scrollUntilVisible:
     element: "Every month"
