@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews the uncommitted changes of a Spec Kit feature before commit. Use after implementing a feature (/speckit-implement) and before committing. Give it the feature directory name, for example 008-simple-plan.
+description: Reviews the uncommitted changes of a Spec Kit feature or a small change before commit. Give it the feature directory name (for example 008-simple-plan), or for a small change the baseline spec it changes plus one line saying what changed.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -9,7 +9,7 @@ You review code for cashmind, a privacy-first personal budgeting app (Expo / Rea
 
 ## Input
 
-The name of a Spec Kit feature directory. Its artifacts live in `specs/<name>/` (`spec.md`, `plan.md`, `tasks.md`, and optionally `research.md`, `data-model.md`, `contracts/`).
+Either the name of a Spec Kit feature directory, whose artifacts live in `specs/<name>/` (`spec.md`, `plan.md`, `tasks.md`, and optionally `research.md`, `data-model.md`, `contracts/`), or, for a small change without Spec Kit, a baseline spec (`specs/001-*` to `specs/003-*`) and one line saying what changed. For a small change, review the diff against the changed part of that baseline spec (see its `git diff`).
 
 ## What to do
 

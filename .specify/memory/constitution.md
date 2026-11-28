@@ -32,17 +32,17 @@ All code, comments, docs, specs and commit messages MUST be in English.
 
 ## Development Workflow
 
-- New feature specs MUST state what is out of scope and stay short.
+- New features and changes to how money is counted MUST be planned with Spec Kit; their specs MUST state what is out of scope and stay short. A small change to existing behavior (one that fits in a couple of lines of a baseline spec) MAY skip Spec Kit: it updates the baseline spec directly.
 - Tasks MUST be small enough that each can be verified on the phone or with a test.
 - `specs/001-expenses`, `specs/002-income-plan` and `specs/003-month-browsing` are baseline specs describing current behavior. A feature that changes that behavior MUST update the affected baseline spec in the same change.
 - Lint, typecheck and tests MUST pass before a feature is considered done.
 - Domain logic changes MUST have unit tests covering the spec scenarios.
 - User-facing changes MUST have integration tests: real routes, services and repositories on the test database, following whole journeys across screens.
 - The main journeys MUST be run end to end (E2E) on the real app, on an Android emulator or phone, before any release or APK.
-- The `code-reviewer` subagent MUST review a feature before it is committed.
+- The `code-reviewer` subagent MUST review a feature or small change before it is committed.
 
 ## Governance
 
 This constitution takes precedence over other practices. Amending it requires the developer's approval and a version bump. `AGENTS.md` holds runtime guidance for agents and MUST stay consistent with it.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-11-24
+**Version**: 1.5.0 | **Ratified**: 2026-11-08 | **Last Amended**: 2026-11-28
