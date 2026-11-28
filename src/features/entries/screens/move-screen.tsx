@@ -144,7 +144,8 @@ function MoveForm({ move, defaultFrom, pockets, entries, moves }: MoveFormProps)
         <Stack.Screen options={{ title: move ? 'Edit move' : 'Move money' }} />
         {discardDialog}
         {confirmDialog}
-        <ScreenScroll>
+        {/* The main button stays under the content, above the keyboard. */}
+        <ScreenScroll footer={<Button label={move ? 'Save changes' : 'Move'} disabled={!valid || submitting} onPress={onSave} />}>
           <View style={styles.section}>
             <ThemedText type="smallBold" themeColor="textSecondary">
               From
@@ -204,7 +205,6 @@ function MoveForm({ move, defaultFrom, pockets, entries, moves }: MoveFormProps)
             </View>
           </Card>
 
-          <Button label={move ? 'Save changes' : 'Move'} disabled={!valid || submitting} onPress={onSave} />
           {move ? <Button label="Delete move" variant="destructive" disabled={submitting} onPress={onDelete} /> : null}
         </ScreenScroll>
       </ThemedView>
