@@ -123,7 +123,7 @@ export type ThemeColor = 'text' | 'textSecondary' | 'background' | 'backgroundEl
 export const Hero = {
   background: '#065F52',
   gradient: 'linear-gradient(145deg, #065F52 0%, #08705E 60%, #0A7A66 100%)',
-  /** The card when the month is overspent (left to spend below zero). */
+  /** The card when the month is overspent (Available below zero). */
   overspentGradient: 'linear-gradient(145deg, #8F1D16 0%, #B42318 60%, #C4320A 100%)',
   text: '#FFFFFF',
   label: '#DFF7EF',
@@ -216,8 +216,6 @@ export const Size = {
   amountInput: 120,
   /** The big percentage input of My plan. */
   percentInput: 72,
-  /** An amount field at the end of a row, such as each pocket's on the Split screen. */
-  rowAmountInput: 136,
   /** A right-aligned percentage column. */
   percentColumn: 44,
   /** The drawing area of a chart. */

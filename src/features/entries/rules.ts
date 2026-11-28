@@ -387,7 +387,7 @@ export function moveTooMuch(amountCents: number, balanceCents: number): boolean 
   return amountCents > balanceCents;
 }
 
-/** What the moves of a month added to Main: it counts in that month's left to spend. */
+/** What the moves of a month added to Main: it counts in that month's Available. */
 export function movedIntoMain(moves: readonly Pick<Move, 'date' | 'toPocketId' | 'amountCents'>[], month: string): number {
   return moves.reduce((sum, move) => (move.toPocketId === null && move.date.slice(0, 7) === month ? sum + move.amountCents : sum), 0);
 }

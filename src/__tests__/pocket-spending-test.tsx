@@ -6,7 +6,7 @@ import {
   choose,
   exactText,
   expectBalance,
-  expectLeftToSpend,
+  expectAvailable,
   expectPocketBalance,
   headerTitles,
   openSpaces,
@@ -47,7 +47,7 @@ const rows = async (sql: string) => {
   return result;
 };
 const monthFigures = () => ({
-  leftToSpend: labelOf(/^Left to spend/),
+  available: labelOf(/^Available/),
   pace: labelOf(/^Spending pace/),
 });
 
@@ -81,7 +81,7 @@ describe('Pay a trip expense from its pocket', () => {
     ]);
   });
 
-  it('Not this month\'s spending: Spent, left to spend, the daily budget, the pace and the split are the same as before the dinner', async () => {
+  it('Not this month\'s spending: Spent, available, the daily budget, the pace and the split are the same as before the dinner', async () => {
     const setup = { today: TODAY, plans: [[25, '2026-01']] as [number, string][], pockets: [japan] };
     await startApp({ ...setup, entries: [salary, groceries] });
     const before = monthFigures();
@@ -101,7 +101,7 @@ describe('Pay a trip expense from its pocket', () => {
 
   it('Not this month\'s spending: with only a pocket expense the month shows nothing spent and the full budget', async () => {
     await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary, dinner], pockets: [japan] });
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('4 000,00 €');
     expect(tile('Spent').getByText(exactText('0 €'))).toBeOnTheScreen();
   });
 
@@ -159,7 +159,7 @@ describe('Pay a trip expense from its pocket', () => {
     await type('Amount', '35');
     await press('Add expense');
 
-    await expectLeftToSpend('2 965,00 €');
+    await expectAvailable('3 965,00 €');
     expect(tile('Spent').getByText(exactText('35 €'))).toBeOnTheScreen();
     await pocketRow('Japan trip', '1 700,00 €');
     expect(await rows("SELECT pocket_id FROM entry WHERE kind = 'expense'")).toEqual([{ pocket_id: null }]);
@@ -167,13 +167,13 @@ describe('Pay a trip expense from its pocket', () => {
 
   it('Change later: switching "Paid from" between "Main" and a pocket moves the expense in the figures and the balance', async () => {
     await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary, { ...groceries, note: 'Shop', pocketId: null }], pockets: [japan] });
-    await expectLeftToSpend('2 900,00 €');
+    await expectAvailable('3 900,00 €');
 
     await press(/Shop/);
     expect(screen.getByRole('radio', { name: 'Main' })).toBeSelected();
     await choose('Japan trip');
     await press('Save changes');
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('4 000,00 €');
     await pocketRow('Japan trip', '1 600,00 €');
 
     await showPocket('Japan trip');
@@ -182,7 +182,7 @@ describe('Pay a trip expense from its pocket', () => {
     await choose('Main');
     await press('Save changes');
     await pickSpace(/^Main/);
-    await expectLeftToSpend('2 900,00 €');
+    await expectAvailable('3 900,00 €');
     await pocketRow('Japan trip', '1 700,00 €');
   });
 

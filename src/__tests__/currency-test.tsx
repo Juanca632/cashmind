@@ -84,7 +84,7 @@ describe('Keep my budget in my own currency', () => {
 
   it('Default: a user who never opens Settings sees euros as before, and the form takes euros', async () => {
     await startApp({ today: TODAY, plans: PLAN, entries: [salary, groceries] });
-    expect(screen.getByLabelText(partialText('Left to spend: 2 950,00 €'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(partialText('Available: 2 950,00 €'))).toBeOnTheScreen();
     await press('Add expense');
     expect(screen.getByText('€')).toBeOnTheScreen();
     expect(amountField().props.placeholder).toBe('0,00');
@@ -107,7 +107,7 @@ describe('Keep my budget in my own currency', () => {
     shown('$3,000');
     shown('$50.00');
     shown('$12.50');
-    expect(screen.getByLabelText(partialText('Left to spend: $2,937.50'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(partialText('Available: $2,937.50'))).toBeOnTheScreen();
     expect(screen.queryByText(partialText('€'))).not.toBeOnTheScreen();
   });
 
@@ -128,7 +128,7 @@ describe('Keep my budget in my own currency', () => {
 
     shown('$ 3.000');
     shown('$ 50');
-    expect(screen.getByLabelText(partialText('Left to spend: $ 2.950'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(partialText('Available: $ 2.950'))).toBeOnTheScreen();
     expect(screen.queryByText(partialText('€'))).not.toBeOnTheScreen();
   });
 

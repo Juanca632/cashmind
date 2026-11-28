@@ -9,5 +9,5 @@ appId: com.juancrestrepo.cashmind
     text: "Add income"
     index: 1
 - extendedWaitUntil:
-    visible: "Left to spend"
+    visible: "Available"
     timeout: 10000

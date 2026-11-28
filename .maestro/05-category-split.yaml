@@ -26,7 +26,16 @@ appId: com.juancrestrepo.cashmind
 - assertVisible: "By category"
 - assertVisible: "Show all"
 # 650 of 1000 and 350 of 1000.
+# The category rows are below the first screen: scroll to them.
+- scrollUntilVisible:
+    element: ".*65.*%.*"
 - assertVisible: ".*65.*%.*"
+- scrollUntilVisible:
+    element: ".*35.*%.*"
 - assertVisible: ".*35.*%.*"
+# Back to the top, where the Spent tile is.
+- scrollUntilVisible:
+    element: "Spent"
+    direction: UP
 - tapOn: "Spent"
 - assertNotVisible: "By category"

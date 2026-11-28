@@ -6,7 +6,7 @@ import {
   breakDeviceWrites,
   dumpDevice,
   exactText,
-  expectLeftToSpend,
+  expectAvailable,
   expectNoDialog,
   partialText,
   press,
@@ -155,7 +155,7 @@ describe('Damaged data is detected, never hidden or altered', () => {
     await startApp({ today: TODAY, entries: [salary], raw: damagedPlan });
 
     expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
   });
 
   it('Unreadable plan: /plan says data could not be read', async () => {
@@ -222,7 +222,7 @@ describe('Damaged data is detected, never hidden or altered', () => {
     });
 
     expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
     const [entries] = (await dumpDevice()) as [Record<string, unknown>[]];
     expect(entries).toHaveLength(2);
     expect(entries[1]).toMatchObject(kept);
@@ -254,7 +254,7 @@ describe('Damaged data is detected, never hidden or altered', () => {
     });
 
     expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
     const [, plans] = (await dumpDevice()) as [unknown, Record<string, unknown>[]];
     expect(plans).toEqual([{ effective_month: month, savings_pct: 30 }]);
   });
@@ -273,7 +273,7 @@ describe('Data that is not damaged is never reported as damaged', () => {
     expect(screen.queryByText(UNREADABLE)).not.toBeOnTheScreen();
     expect(screen.getByText('Big pay')).toBeOnTheScreen();
     expect(screen.getByText(partialText('1 000 000,00 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('799 995,00 €');
+    await expectAvailable('999 995,00 €');
   });
 
   it('An entry dated after today is listed and counted, not reported as unreadable', async () => {
@@ -285,7 +285,7 @@ describe('Data that is not damaged is never reported as damaged', () => {
 
     expect(screen.queryByText(UNREADABLE)).not.toBeOnTheScreen();
     expect(screen.getByText('Booked ahead')).toBeOnTheScreen();
-    await expectLeftToSpend('1 575,00 €');
+    await expectAvailable('1 975,00 €');
   });
 
   it('A past entry is still shown years later', async () => {

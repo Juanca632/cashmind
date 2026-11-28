@@ -37,17 +37,17 @@ describe('US1 See the month\'s spending pace', () => {
     expect(at('Activity')).toBeGreaterThan(at('Spending pace'));
   });
 
-  it('Spending curve: on 14 November the chart says 1 240,00 € spent so far (900 + 100 + 240) and the pace today is 1 226,66 €', async () => {
+  it('Spending curve: on 14 November the chart says 1 240,00 € spent so far (900 + 100 + 240) and the pace today is 1 413,33 €', async () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
 
     expect(chart().props.accessibilityLabel).toMatch(partialText('1 240,00 € spent so far'));
-    expect(chart().props.accessibilityLabel).toMatch(partialText('1 226,66 €'));
+    expect(chart().props.accessibilityLabel).toMatch(partialText('1 413,33 €'));
   });
 
-  it('Pace line: the chart says the pace goes from 900,00 € to 1 600,00 €, with only "1 Nov" and "30 Nov" under it', async () => {
+  it('Pace line: the chart says the pace goes from 900,00 € to 2 000,00 € (income, nothing saved), with only "1 Nov" and "30 Nov" under it', async () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
 
-    expect(chart().props.accessibilityLabel).toMatch(partialText('The plan\'s pace goes from 900,00 € to 1 600,00 €.'));
+    expect(chart().props.accessibilityLabel).toMatch(partialText('The plan\'s pace goes from 900,00 € to 2 000,00 €.'));
     expect(within(chart()).getByText('1 Nov')).toBeOnTheScreen();
     expect(within(chart()).getByText('30 Nov')).toBeOnTheScreen();
     expect(within(chart()).queryByText(/€|^15$/)).not.toBeOnTheScreen();
@@ -57,21 +57,21 @@ describe('US1 See the month\'s spending pace', () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
 
     const tree = JSON.stringify(screen.toJSON());
-    expect(tree.indexOf('over your pace')).toBeGreaterThan(-1);
-    expect(tree.indexOf('over your pace')).toBeLessThan(tree.indexOf('Spending pace: '));
+    expect(tree.indexOf('under your pace')).toBeGreaterThan(-1);
+    expect(tree.indexOf('under your pace')).toBeLessThan(tree.indexOf('Spending pace: '));
     // The Spent tile shows the total; the section does not repeat it as text.
     expect(tile('Spent').getByText(exactText('1 240 €'))).toBeOnTheScreen();
     expect(screen.queryByText(exactText('1 240,00 €'))).not.toBeOnTheScreen();
     expect(screen.getAllByText(exactText('1 240 €'))).toHaveLength(1);
   });
 
-  it('Sentence, under: with 1 240,00 € spent against a pace of 1 226,66 € it says "13,34 € over your pace"', async () => {
+  it('Sentence, under: with 1 240,00 € spent against a pace of 1 413,33 € it says "173,33 € under your pace"', async () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
 
-    expect(screen.getByText(exactText('13,34 € over your pace'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('173,33 € under your pace'))).toBeOnTheScreen();
   });
 
-  it('Sentence, under: with 1 200,00 € spent it says "26,66 € under your pace"', async () => {
+  it('Sentence, under: with 1 200,00 € spent it says "213,33 € under your pace"', async () => {
     await startApp({
       today: NOV_14,
       plans: PLAN_20,
@@ -79,12 +79,12 @@ describe('US1 See the month\'s spending pace', () => {
       raw: rentRaw(),
     });
 
-    expect(screen.getByText(exactText('26,66 € under your pace'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('213,33 € under your pace'))).toBeOnTheScreen();
   });
 
   it('Sentence, under: with the same amount as the pace it says "Right on your pace"', async () => {
-    // 900,00 € of Rent + 326,66 € of other spending = 1 226,66 €.
-    await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, expense('2026-11-05', 32666, 'Books')], raw: rentRaw() });
+    // 900,00 € of Rent + 513,33 € of other spending = 1 413,33 €.
+    await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, expense('2026-11-05', 51333, 'Books')], raw: rentRaw() });
 
     expect(screen.getByText('Right on your pace')).toBeOnTheScreen();
   });
@@ -106,16 +106,17 @@ describe('US1 See the month\'s spending pace', () => {
   it('No fixed costs: nothing repeats, so the line starts at 0 € on the 1st', async () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, expense('2026-11-03', 10000, 'Books')] });
 
-    expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 0,00 € to 1 600,00 €'));
-    // 1 600,00 x 14 / 30 = 746,66 €; spent 100,00 €.
-    expect(screen.getByText(exactText('646,66 € under your pace'))).toBeOnTheScreen();
+    expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 0,00 € to 2 000,00 €'));
+    // 2 000,00 x 14 / 30 = 933,33 €; spent 100,00 €.
+    expect(screen.getByText(exactText('833,33 € under your pace'))).toBeOnTheScreen();
   });
 
-  it('Fixed costs above the budget: the line is flat at the fixed costs', async () => {
+  it('Fixed costs of 1 700,00 € against 2 000,00 € of income: the line goes from 1 700,00 € to 2 000,00 €', async () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary], raw: rentRaw(170000) });
 
-    expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 1 700,00 € to 1 700,00 €'));
-    expect(screen.getByText('Right on your pace')).toBeOnTheScreen();
+    expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 1 700,00 € to 2 000,00 €'));
+    // 1 700,00 + 300,00 x 14 / 30 = 1 840,00 €; spent 1 700,00 €.
+    expect(screen.getByText(exactText('140,00 € under your pace'))).toBeOnTheScreen();
   });
 
   it('Past month: the chart shows the whole month with its total and the line\'s end, and nothing else', async () => {
@@ -131,7 +132,7 @@ describe('US1 See the month\'s spending pace', () => {
     await press('Nov');
 
     expect(chart().props.accessibilityLabel).toMatch(partialText('1 240,00 €'));
-    expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 900,00 € to 1 600,00 €'));
+    expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 900,00 € to 2 000,00 €'));
     expect(screen.queryByText(/your pace$/)).not.toBeOnTheScreen();
     expect(within(chart()).getByText('30 Nov')).toBeOnTheScreen();
     expect(screen.queryByText(exactText('1 240,00 €'))).not.toBeOnTheScreen();
@@ -147,11 +148,11 @@ describe('US1 See the month\'s spending pace', () => {
 
   it('Follows changes: adding an expense updates the sentence when home shows again', async () => {
     await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
-    expect(screen.getByText(exactText('13,34 € over your pace'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('173,33 € under your pace'))).toBeOnTheScreen();
 
     await record('Expense', '60', 'Taxi');
 
-    expect(screen.getByText(exactText('73,34 € over your pace'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('113,33 € under your pace'))).toBeOnTheScreen();
     expect(chart().props.accessibilityLabel).toMatch(partialText('1 300,00 € spent so far'));
   });
 
@@ -162,7 +163,7 @@ describe('US1 See the month\'s spending pace', () => {
     await type('Amount', '140');
     await press('Save changes');
 
-    expect(screen.getByText(exactText('86,66 € under your pace'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('273,33 € under your pace'))).toBeOnTheScreen();
     expect(chart().props.accessibilityLabel).toMatch(partialText('1 140,00 € spent so far'));
   });
 
@@ -173,7 +174,7 @@ describe('US1 See the month\'s spending pace', () => {
     await press('Delete');
     await answerDialog('Delete');
 
-    expect(screen.getByText(exactText('226,66 € under your pace'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('413,33 € under your pace'))).toBeOnTheScreen();
     expect(chart().props.accessibilityLabel).toMatch(partialText('1 000,00 € spent so far'));
   });
 });

@@ -1,6 +1,6 @@
 import { act, screen, testRouter, within } from 'expo-router/testing-library';
 
-import { dumpDevice, headerTitles, expectLeftToSpend, answerDialog, exactText, press, startApp, type, typeNote } from '../test-support/app';
+import { dumpDevice, headerTitles, expectAvailable, answerDialog, exactText, press, startApp, type, typeNote } from '../test-support/app';
 import { RELAX_TABLES } from '../test-support/damaged-data';
 
 jest.mock('expo-sqlite', () => jest.requireActual('../test-support/fake-sqlite').expoSqliteMock);
@@ -131,8 +131,8 @@ describe('See the whole month', () => {
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Month: November 2026' })).toBeOnTheScreen();
-    // 2000 - 20% default goal (400) - 7 * 10 spent
-    await expectLeftToSpend('1 530,00 €');
+    // 2000 income - 7 * 10 spent; the goal is not taken out
+    await expectAvailable('1 930,00 €');
     expect(seeAll(8)).toBeOnTheScreen();
   });
 

@@ -492,7 +492,7 @@ describe('Unreadable category', () => {
     await startApp({ today: TODAY, entries: [salary], raw: bad(kind, category) });
 
     expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
     expect(screen.queryByText('Broken')).not.toBeOnTheScreen();
     expect(screen.queryByText('By category')).not.toBeOnTheScreen();
     const [rows] = (await dumpDevice()) as [Record<string, unknown>[]];

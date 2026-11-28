@@ -21,7 +21,7 @@ const RECURRING: [kind: Kind, cents: number, note: string, category: EntryCatego
 
 /**
  * One list per month, oldest first, so Trends has six varied months: a holiday month, a month
- * with a bonus that spends more than it allows (left to spend is negative), freelance income in
+ * with a bonus that spends more than it allows (Available is negative), freelance income in
  * some months, a savings goal reached in four of the six months, and a coffee bought often lately so
  * the entry form has something to suggest.
  */

@@ -8,7 +8,7 @@ import {
   exactText,
   expectBalance,
   expectDialog,
-  expectLeftToSpend,
+  expectAvailable,
   expectNoDialog,
   expectPocketBalance,
   headerTitles,
@@ -70,14 +70,14 @@ const FROM_EMERGENCY_ROW = moveRow('From Emergency fund', 'Fri 20 Nov', '+300,00
 describe('Stored moves into Main keep counting (031 Story 2, FR-004)', () => {
   const setup = { today: TODAY, plans: NO_GOAL, pockets: [emergency], entries: [salary, rent], moves: [toMain] };
 
-  it('Still counted: Main\'s left to spend is 500,00 € instead of 200,00 €, and the daily budget and the pace follow it', async () => {
+  it('Still counted: Main\'s available is 500,00 € instead of 200,00 €, and the daily budget and the pace follow it', async () => {
     await startApp({ ...setup, moves: [] });
-    await expectLeftToSpend('200,00 €');
+    await expectAvailable('200,00 €');
     expect(labelOf(/^Spending pace/)).toMatch(partialText('to 2 000,00 €.'));
 
     await startApp(setup);
-    await expectLeftToSpend('500,00 €');
-    expect(labelOf(/^Left to spend/)).toMatch(partialText('≈ 83,33 € / day · 6 days left'));
+    await expectAvailable('500,00 €');
+    expect(labelOf(/^Available/)).toMatch(partialText('≈ 83,33 € / day · 6 days left'));
     expect(labelOf(/^Spending pace/)).toMatch(partialText('to 2 300,00 €.'));
   });
 
@@ -87,7 +87,7 @@ describe('Stored moves into Main keep counting (031 Story 2, FR-004)', () => {
     expect(tile('Spent').getByText(exactText('1 800 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(savedPart('0 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('100,00 €'); // 2 000 + 300 - 1 800 - 400
+    await expectAvailable('500,00 €'); // 2 000 + 300 - 1 800; the goal is not taken out
 
     await press(/^See trends/);
     expect(screen.queryByLabelText(/300,00/)).not.toBeOnTheScreen();
@@ -113,10 +113,10 @@ describe('Stored moves into Main keep counting (031 Story 2, FR-004)', () => {
       entries: [salary, rent, { date: '2026-10-01', kind: 'income', amountCents: 100000, note: 'Oct pay' }],
       moves: [{ ...toMain, date: '2026-10-20' }],
     });
-    await expectLeftToSpend('200,00 €');
+    await expectAvailable('200,00 €');
     await press(/^Month:/);
     await press('Oct');
-    await expectLeftToSpend('1 300,00 €');
+    await expectAvailable('1 300,00 €');
   });
 
   it('Still counted: a note shows as the stored move\'s title in both lists', async () => {
@@ -166,8 +166,8 @@ describe('Move only between pockets (031 Story 1)', () => {
 
   it('Moved: moving 200,00 € from "Travel" to "Investing" leaves 400,00 € and 200,00 € more, and Main does not change', async () => {
     await startApp({ ...setup, pockets: [travel, investing] });
-    await expectLeftToSpend('200,00 €');
-    const card = labelOf(/^Left to spend/);
+    await expectAvailable('200,00 €');
+    const card = labelOf(/^Available/);
     const pace = labelOf(/^Spending pace/);
     await showPocket('Travel');
     await expectBalance('600,00 €');
@@ -181,8 +181,8 @@ describe('Move only between pockets (031 Story 1)', () => {
     expect(await movesInDb()).toEqual([{ date: '2026-11-25', amount_cents: 20000, from_pocket_id: 1, to_pocket_id: 2, note: '' }]);
 
     await pickSpace(/^Main/);
-    await expectLeftToSpend('200,00 €');
-    expect(labelOf(/^Left to spend/)).toBe(card);
+    await expectAvailable('200,00 €');
+    expect(labelOf(/^Available/)).toBe(card);
     expect(labelOf(/^Spending pace/)).toBe(pace);
     expect(screen.queryByText(partialText('From Travel'))).not.toBeOnTheScreen();
     expect(screen.queryByText(partialText('To Investing'))).not.toBeOnTheScreen();
@@ -321,7 +321,7 @@ describe('Move only between pockets (031 Story 1)', () => {
 
     await expectBalance('960,00 €');
     await pickSpace(/^Main/);
-    await expectLeftToSpend('200,00 €');
+    await expectAvailable('200,00 €');
   });
 
   it('Total: "In pockets" is the same after a move between pockets', async () => {
@@ -382,7 +382,7 @@ describe('Fix or undo a move (Story 3)', () => {
     expect(screen).toHavePathname('/move');
   });
 
-  it('Edit: saving a new amount updates the balance and Main\'s left to spend', async () => {
+  it('Edit: saving a new amount updates the balance and Main\'s available', async () => {
     await startApp(setup);
     await openMove();
     await type('Amount', '500');
@@ -392,7 +392,7 @@ describe('Fix or undo a move (Story 3)', () => {
     await expectBalance('500,00 €');
     expect(screen.getByRole('button', { name: moveRow('Car repair', 'Fri 20 Nov', '-500,00 €') })).toBeOnTheScreen();
     await pickSpace(/^Main/);
-    await expectLeftToSpend('700,00 €'); // 2 000 + 500 - 1 800
+    await expectAvailable('700,00 €'); // 2 000 + 500 - 1 800
     expect(await movesInDb()).toEqual([expect.objectContaining({ amount_cents: 50000 })]);
   });
 
@@ -405,7 +405,7 @@ describe('Fix or undo a move (Story 3)', () => {
     await expectBalance('700,00 €');
     await expectPocketBalance('Japan trip', '800,00 €');
     await pickSpace(/^Main/);
-    await expectLeftToSpend('200,00 €');
+    await expectAvailable('200,00 €');
     expect(await movesInDb()).toEqual([expect.objectContaining({ from_pocket_id: 1, to_pocket_id: 2 })]);
   });
 
@@ -456,7 +456,7 @@ describe('Fix or undo a move (Story 3)', () => {
     await expectBalance('1 000,00 €');
     expect(screen.queryByRole('button', { name: /Car repair/ })).not.toBeOnTheScreen();
     await pickSpace(/^Main/);
-    await expectLeftToSpend('200,00 €');
+    await expectAvailable('200,00 €');
     expect(await movesInDb()).toEqual([]);
   });
 
@@ -610,12 +610,12 @@ describe('Edge cases of moving money', () => {
     await startApp({ today: TODAY, plans: NO_GOAL, pockets: [emergency], moves: [toMain] });
 
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
 
     await press('Add income');
     await type('Amount', '1000');
     await press('Add income');
-    await expectLeftToSpend('1 300,00 €');
+    await expectAvailable('1 300,00 €');
   });
 
   it('Pocket Spent pill: it stays expenses only (no Saved tile); the move is in Activity and the balance', async () => {
@@ -656,7 +656,7 @@ describe('Edge cases of moving money', () => {
   it('Main\'s list: a move into Main dated in another month is not in this month\'s list', async () => {
     await startApp({ ...setup, moves: [{ ...toMain, date: '2026-10-20' }] });
     expect(screen.queryByText(partialText('From Emergency fund'))).not.toBeOnTheScreen();
-    await expectLeftToSpend('200,00 €');
+    await expectAvailable('200,00 €');
   });
 
   it('Quick add and monthly entries ignore moves: three moves with the same note suggest nothing and make no monthly item', async () => {

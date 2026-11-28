@@ -14,8 +14,8 @@ appId: com.juancrestrepo.cashmind
       AMOUNT: "900"
       NOTE: "Rent"
       SUBMIT: "Add expense"
-# 2000 - 900 - 400 = 700,00.
-- assertVisible: ".*Left to spend.*700,00.€.*"
+# 2000 - 900 = 1 100,00 (the goal is not taken out).
+- assertVisible: ".*Available.*1.100,00.€.*"
 - tapOn: "My plan"
 - runFlow:
     file: subflows/replace-text.yaml
@@ -25,11 +25,11 @@ appId: com.juancrestrepo.cashmind
 - assertVisible: ".*600.€ of this month.*2.000.*"
 - tapOn: "Save plan"
 - extendedWaitUntil:
-    visible: "Left to spend"
+    visible: "Available"
     timeout: 10000
-# 2000 - 900 - 600 = 500,00.
+# Changing the plan changes the goal, never Available: still 1 100,00.
 - assertVisible: ".*of 600.€.*"
-- assertVisible: ".*Left to spend.*500,00.€.*"
+- assertVisible: ".*Available.*1.100,00.€.*"
 # Past month: Previous year, then December (always in the past).
 - tapOn: "Month:.*"
 - tapOn: "Previous year"
@@ -54,4 +54,4 @@ appId: com.juancrestrepo.cashmind
 - extendedWaitUntil:
     visible: "My plan"
     timeout: 10000
-- assertVisible: ".*Left to spend.*500,00.€.*"
+- assertVisible: ".*Available.*1.100,00.€.*"

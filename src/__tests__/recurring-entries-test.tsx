@@ -184,14 +184,14 @@ describe('US2 New month starts filled in', () => {
     expect(screen.getByLabelText('Note (optional)')).toHaveDisplayValue('Rent');
   });
 
-  it('Recorded on the 1st: Left to spend counts the fixed costs from day one', async () => {
+  it('Recorded on the 1st: Available counts the fixed costs from day one', async () => {
     await startApp({ today: NOV_15, raw: [...RENT, ...SALARY] });
     await reopenApp(DEC_4);
     await act(async () => {
       jest.advanceTimersByTime(500);
     });
-    // 2 000 - 900 - max(20 % of 2 000 = 400, 0) = 700
-    expect(screen.getByLabelText(/^Left to spend: 700,00.€/)).toBeOnTheScreen();
+    // 2 000 income - 900 rent = 1 100; the 400 goal is not taken out
+    expect(screen.getByLabelText(/^Available: 1[\s\u00a0\u202f]100,00.€/)).toBeOnTheScreen();
   });
 
   it('Once per month: opening the app again in December adds nothing a second time', async () => {
@@ -249,7 +249,7 @@ describe('US2 New month starts filled in', () => {
     await reopenApp(DEC_4);
     expect(screen.queryByText("Add this month's income")).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Repeat last income' })).not.toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Repeat last income: when only an expense repeats, "Add this month\'s income" and "Repeat last income" work as before', async () => {

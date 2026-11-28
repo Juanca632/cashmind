@@ -76,13 +76,13 @@ describe('One rule for shadows', () => {
     expect(shadowOf(link.parent as TestInstance)).toBeUndefined();
   });
 
-  it('Month card: casts the hero shadow while there is money left to spend', async () => {
+  it('Month card: casts the hero shadow while there is money available', async () => {
     await startApp({ today: TODAY, entries: [income(200000), ...spends(1)] });
-    expect(shadowAround(screen.getByLabelText(/^Left to spend: /))).toBe(LIGHT.shadow.hero);
+    expect(shadowAround(screen.getByLabelText(/^Available: /))).toBe(LIGHT.shadow.hero);
   });
 
-  it('Month card: casts the red shadow while the month is overspent (left to spend below 0)', async () => {
+  it('Month card: casts the red shadow while the month is overspent (available below 0)', async () => {
     await startApp({ today: TODAY, entries: [income(1000), { ...spends(1)[0], amountCents: 5000 }] });
-    expect(shadowAround(screen.getByLabelText(/^Left to spend: /))).toBe(LIGHT.shadow.heroOverspent);
+    expect(shadowAround(screen.getByLabelText(/^Available: /))).toBe(LIGHT.shadow.heroOverspent);
   });
 });

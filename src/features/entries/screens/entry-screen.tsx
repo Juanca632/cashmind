@@ -126,8 +126,8 @@ function EntryForm({
   const firstDay = `${formMonth}-01`;
   const todayKey = dayKey(today);
   const lastDay = lastDayOfMonth(formMonth) < todayKey ? lastDayOfMonth(formMonth) : todayKey;
-  // Only this month's income and expenses can repeat; past months never change, and savings are
-  // split from home each month (specs/030-split-savings).
+  // Only this month's income and expenses can repeat; past months never change, and savings never
+  // repeat (specs/030-split-savings).
   const canRepeat = formMonth === monthKey(today) && kind !== 'savings';
   // Savings go into a pocket and keep no category of their own; the others never have a pocket.
   const input: EntryInput = {

@@ -176,25 +176,6 @@ describe('Read a big amount while typing it (033): everywhere', () => {
     await press('Move');
     expect((await rows('SELECT amount_cents FROM move')).map((r) => r.amount_cents)).toEqual([150000050]);
   });
-
-  it('Split: each pocket field groups and what is typed is saved', async () => {
-    await startApp({
-      today: TODAY,
-      entries: [{ ...salary, amountCents: 100000000 }],
-      pockets: [{ name: 'Emergency' }, { name: 'Travel' }],
-    });
-    await press('Split savings');
-    await type('Emergency amount', '150000,5');
-    await type('Travel amount', '1234');
-    expect(field('Emergency amount')).toHaveDisplayValue('150 000,5');
-    expect(field('Travel amount')).toHaveDisplayValue('1 234');
-    await press('Save');
-    const saved = await rows("SELECT pocket_id, amount_cents FROM entry WHERE kind = 'savings' ORDER BY pocket_id");
-    expect(saved).toEqual([
-      { pocket_id: 1, amount_cents: 15000050 },
-      { pocket_id: 2, amount_cents: 123400 },
-    ]);
-  });
 });
 
 describe('Read a big amount while typing it (033): never cut (scenario 9, FR-005)', () => {
