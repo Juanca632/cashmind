@@ -191,7 +191,8 @@ function EntryForm({
         <Stack.Screen options={{ title: entry ? 'Edit entry' : ADD_LABELS[kind] }} />
         {discardDialog}
         {confirmDialog}
-        <ScreenScroll>
+        {/* The main button stays under the content, above the keyboard. */}
+        <ScreenScroll footer={<Button label={submitLabel} disabled={errors.length > 0 || submitting} onPress={onSave} />}>
           <KindSegmented
             kinds={kinds}
             value={kind}
@@ -300,7 +301,6 @@ function EntryForm({
               />
             </View>
           </Card>
-          <Button label={submitLabel} disabled={errors.length > 0 || submitting} onPress={onSave} />
           {entry ? <Button label="Delete" variant="destructive" disabled={submitting} onPress={onDelete} /> : null}
         </ScreenScroll>
       </ThemedView>

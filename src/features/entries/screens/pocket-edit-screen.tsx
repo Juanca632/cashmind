@@ -103,7 +103,8 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
         <Stack.Screen options={{ title: pocket ? 'Edit pocket' : 'New pocket' }} />
         {discardDialog}
         {confirmDialog}
-        <ScreenScroll>
+        {/* The main button stays under the content, above the keyboard. */}
+        <ScreenScroll footer={<Button label={pocket ? 'Save changes' : 'Create pocket'} disabled={submitting} onPress={onSave} />}>
           <TextField
             label="Name"
             placeholder="Japan trip"
@@ -142,7 +143,6 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
             </>
           ) : null}
 
-          <Button label={pocket ? 'Save changes' : 'Create pocket'} disabled={submitting} onPress={onSave} />
           {pocket === null ? null : inUse ? (
             <ThemedText type="small" themeColor="textSecondary">
               A pocket with savings, spending or moves can&apos;t be deleted. You can rename it.

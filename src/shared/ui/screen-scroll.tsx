@@ -11,6 +11,8 @@ type ScreenScrollProps = {
   topInset?: boolean;
   /** loose: more space between blocks, for calm screens with few of them. */
   spacing?: 'regular' | 'loose';
+  /** A form's main button, kept under the scrolling content so it stays above the keyboard. */
+  footer?: ReactNode;
 };
 
 /**
@@ -30,13 +32,15 @@ export function useScreenContent(topInset = false): ViewStyle[] {
  * The scrolling body of a screen: the app's side margin and block spacing, clear of the system bars,
  * with content fading out before it reaches them.
  */
-export function ScreenScroll({ children, topInset = false, spacing = 'regular' }: ScreenScrollProps) {
+export function ScreenScroll({ children, topInset = false, spacing = 'regular', footer }: ScreenScrollProps) {
   const content = useScreenContent(topInset);
+  const insets = useSafeAreaInsets();
   return (
     <View style={styles.fill}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[content, spacing === 'loose' ? styles.loose : styles.blocks]}>
         {children}
       </ScrollView>
+      {footer ? <View style={[styles.footer, { paddingBottom: Layout.itemGap + insets.bottom }]}>{footer}</View> : null}
       <EdgeFades top={topInset} />
     </View>
   );
@@ -54,5 +58,9 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Layout.screenPadding,
+  },
+  footer: {
+    paddingHorizontal: Layout.screenPadding,
+    paddingTop: Layout.itemGap,
   },
 });
