@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
@@ -42,6 +43,7 @@ function PocketEditLoader({ id }: { id: number }) {
 
 function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse: boolean; showAfter: boolean }) {
   const db = useSQLiteContext();
+  const headerHeight = useHeaderHeight();
   const money = useMoney();
   const [name, setName] = useState(pocket?.name ?? '');
   const [startText, setStartText] = useState('');
@@ -95,7 +97,8 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    // The screen sits under the stack header, so the keyboard offset includes it (Expo keyboard guide).
+    <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ThemedView style={styles.screen}>
         <Stack.Screen options={{ title: pocket ? 'Edit pocket' : 'New pocket' }} />
         {discardDialog}
