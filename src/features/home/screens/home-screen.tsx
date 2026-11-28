@@ -5,6 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { CategorySplit } from '@/features/entries/components/category-split';
 import { EntryList } from '@/features/entries/components/entry-list';
+import { useEntriesBefore } from '@/features/entries/hooks/use-entries-before';
 import { useMonthEntries } from '@/features/entries/hooks/use-month-entries';
 import { useMoves } from '@/features/entries/hooks/use-moves';
 import { usePreviousIncome } from '@/features/entries/hooks/use-previous-income';
@@ -18,7 +19,6 @@ import {
   HOME_LIST_SIZE,
   mainMoveLines,
   mergeByDate,
-  movedIntoMain,
   totalsByKind,
 } from '@/features/entries/rules';
 import { addEntry, recordRecurringEntries } from '@/features/entries/service';
@@ -27,8 +27,7 @@ import { SavingsCard } from '@/features/home/components/savings-card';
 import { SpaceSelector } from '@/features/home/components/space-selector';
 import { SpendingPaceChart } from '@/features/home/components/spending-pace-chart';
 import { PocketSpace } from '@/features/home/screens/pocket-space';
-import { savedByPocket, toSplit } from '@/features/home/split-savings';
-import { dailyAllowance, monthFigures, paceSentence, spendingPace, type DailyAllowance, type SpendingPace } from '@/features/home/month-summary';
+import { carriedInto, dailyAllowance, monthFigures, paceSentence, spendingPace, type DailyAllowance, type SpendingPace } from '@/features/home/month-summary';
 import { usePlanVersions } from '@/features/plan/hooks/use-plan-versions';
 import { savingsPercentFor } from '@/features/plan/rules';
 import { ADD_LABELS, KIND_LABELS, type EntryKind } from '@/shared/kinds';
@@ -36,7 +35,7 @@ import { IS_DEMO } from '@/shared/demo';
 import { useMoney } from '@/shared/hooks/use-money';
 import type { Money } from '@/shared/money';
 import { formatMonth, isPastMonth, isValidMonthKey, monthKey } from '@/shared/months';
-import { Hero, Layout, Size } from '@/shared/theme/theme';
+import { Layout, Size } from '@/shared/theme/theme';
 import { hapticSuccess, hapticTick } from '@/shared/haptics';
 import { useToday } from '@/shared/hooks/use-today';
 import { Button } from '@/shared/ui/button';
@@ -107,10 +106,12 @@ function HomeMonth({ today }: { today: Date }) {
   // Reloads the month after a change made on this same screen.
   const [refresh, setRefresh] = useState(0);
   const entries = useMonthEntries(month, refresh);
+  // What Main carries in from earlier months (specs/035-carry-over).
+  const before = useEntriesBefore(month, refresh);
   const previousIncome = usePreviousIncome(month, refresh);
   const moves = useMoves();
   // Which kind of entry the list is showing; null shows all of them.
-  const [selected, setSelected] = useState<TileKind | null>(null);
+  const [selected, setSelected] = useState<EntryKind | null>(null);
   // A repeat is tied to the month and its income as loaded: once the reload shows the new income
   // (or the month changes) the key changes, so a tap made before the reload cannot record it twice.
   const loadedIncome = entries.status === 'ready' ? totalsByKind(entries.data).income : 0;
@@ -119,10 +120,10 @@ function HomeMonth({ today }: { today: Date }) {
   const repeatedFor = useRef<string | null>(null);
   const [repeatedKey, setRepeatedKey] = useState<string | null>(null);
 
-  if (plan.status === 'error' || entries.status === 'error' || previousIncome.status === 'error' || moves.status === 'error') {
+  if (plan.status === 'error' || entries.status === 'error' || before.status === 'error' || previousIncome.status === 'error' || moves.status === 'error') {
     return <DataError topInset />;
   }
-  if (plan.status === 'loading' || entries.status === 'loading' || previousIncome.status === 'loading' || moves.status === 'loading') {
+  if (plan.status === 'loading' || entries.status === 'loading' || before.status === 'loading' || previousIncome.status === 'loading' || moves.status === 'loading') {
     return <ThemedView style={styles.screen} />;
   }
 
@@ -132,14 +133,13 @@ function HomeMonth({ today }: { today: Date }) {
   const counted = monthEntries.filter(countsInMonth);
   const isPast = isPastMonth(month, currentMonth);
   const percent = savingsPercentFor(plan.data, month);
-  // Money moved out of pockets into Main adds to left to spend (specs/028-move-money).
-  const movedIn = movedIntoMain(moves.data, month);
-  const summary = monthFigures(monthEntries, moves.data, percent, month, money.unitCents);
+  const summary = monthFigures(monthEntries, moves.data, percent, month, money.unitCents, carriedInto(before.data, moves.data, month));
   const hasIncome = summary.income > 0;
   // Moves into Main show in the whole list only, not when one kind is picked.
   const lines = selected === null ? mainMoveLines(moves.data, month) : [];
   const list = firstEntries(mergeByDate(entriesOfKind(counted, selected), lines), HOME_LIST_SIZE);
-  const split = selected ? categorySplit(counted, selected) : [];
+  // Savings keep no category of their own, so only income and spending show "By category".
+  const split = selected && selected !== 'savings' ? categorySplit(counted, selected) : [];
 
   async function repeatIncome(amountCents: number) {
     if (repeatedFor.current === repeatKey) return;
@@ -157,13 +157,11 @@ function HomeMonth({ today }: { today: Date }) {
     Alert.alert('Something went wrong', result.message);
   }
   const toggle = (kind: EntryKind) => {
-    // Only the income and spent tiles filter; savings are one block that opens Split (specs/030-split-savings).
-    if (kind === 'savings') return;
     hapticTick();
     setSelected(kind === selected ? null : kind);
   };
   const openNewEntry = (kind?: EntryKind) => router.push({ pathname: '/entry', params: { month, kind } });
-  const overspent = hasIncome && summary.left < 0;
+  const overspent = summary.available < 0;
 
   return (
     <ThemedView style={styles.screen}>
@@ -187,32 +185,29 @@ function HomeMonth({ today }: { today: Date }) {
         </View>
 
         <HeroCard overspent={overspent}>
-            {hasIncome ? (
-              <HeroFigure
-                label="Left to spend"
-                cents={summary.left}
-                countKey={month}
-                detail={dailyText(dailyAllowance(summary.left, today, month), money)}
-              />
-            ) : (
-              <View style={styles.askIncome}>
-                <ThemedText type="heading" style={[styles.centeredText, { color: Hero.text }]}>
-                  Add this month&apos;s income
-                </ThemedText>
-                <View style={styles.cardActions}>
-                  <Pill variant="hero" label="Add income" onPress={() => openNewEntry('income')} />
-                  {previousIncome.data !== null ? (
-                    <Pill
-                      variant="hero"
-                      label={`Repeat ${money.formatCompact(previousIncome.data)}`}
-                      accessibilityLabel="Repeat last income"
-                      disabled={repeatedKey === repeatKey}
-                      onPress={() => repeatIncome(previousIncome.data as number)}
-                    />
-                  ) : null}
-                </View>
+          {/* Available always shows, carried money included; a month with no income yet asks for it. */}
+          <View style={styles.hero}>
+            <HeroFigure
+              label="Available"
+              cents={summary.available}
+              countKey={month}
+              detail={hasIncome ? dailyText(dailyAllowance(summary.available, today, month), money) : "Add this month's income"}
+            />
+            {hasIncome ? null : (
+              <View style={styles.cardActions}>
+                <Pill variant="hero" label="Add income" onPress={() => openNewEntry('income')} />
+                {previousIncome.data !== null ? (
+                  <Pill
+                    variant="hero"
+                    label={`Repeat ${money.formatCompact(previousIncome.data)}`}
+                    accessibilityLabel="Repeat last income"
+                    disabled={repeatedKey === repeatKey}
+                    onPress={() => repeatIncome(previousIncome.data as number)}
+                  />
+                ) : null}
               </View>
             )}
+          </View>
         </HeroCard>
         {/* Under the figure it changes, as Revolut switches accounts under the balance (specs/027-spaces). */}
         <SpaceSelector pocket={null} />
@@ -224,19 +219,21 @@ function HomeMonth({ today }: { today: Date }) {
               <KindTile kind="income" value={money.formatCompact(summary.income)} detail="received" selected={selected} onSelect={toggle} />
               <KindTile kind="expense" title="Spent" value={money.formatCompact(summary.spent)} detail="this month" selected={selected} onSelect={toggle} />
             </View>
-            {/* One block for the savings goal and where it goes (specs/030-split-savings). */}
+            {/* The savings goal as progress only: it is never taken out of Available (specs/034-available-money). */}
             <SavingsCard
               savedCents={summary.saved}
               goalCents={summary.goal}
-              toSplitCents={isPast ? null : toSplit(summary.goal, summary.saved)}
-              pocketCount={savedByPocket(monthEntries, month).size}
+              isCurrentMonth={month === currentMonth}
+              selected={selected === 'savings'}
+              onSelect={() => toggle('savings')}
             />
           </View>
         ) : null}
 
         {hasIncome ? (
           <SpendingPaceSection
-            pace={spendingPace(counted, summary.income + movedIn - Math.max(summary.goal, summary.saved), month, today)}
+            // What the month can spend in all: income plus moves into Main minus what was saved.
+            pace={spendingPace(counted, summary.available + summary.spent, month, today)}
             month={month}
           />
         ) : null}
@@ -319,22 +316,20 @@ function SpendingPaceSection({ pace, month }: { pace: SpendingPace; month: strin
   );
 }
 
-/** The kinds home's tiles filter the list by. */
-type TileKind = Exclude<EntryKind, 'savings'>;
-
 /** Tile and filter titles; expenses read as what was spent. */
-const TILE_TITLES: Record<TileKind, string> = {
+const TILE_TITLES: Record<EntryKind, string> = {
   income: KIND_LABELS.income,
+  savings: KIND_LABELS.savings,
   expense: 'Spent',
 };
 
-function emptyListText(selected: TileKind | null, isPast: boolean): string {
+function emptyListText(selected: EntryKind | null, isPast: boolean): string {
   if (selected) return EMPTY_KIND_TEXTS[selected];
   if (isPast) return 'Nothing was recorded this month.';
   return 'Record what you earn, spend and save.';
 }
 
-/** The hero's line under "Left to spend": what can be spent each day until the month ends. */
+/** The hero's line under "Available": what can be spent each day until the month ends. */
 function dailyText(daily: DailyAllowance | null, money: Money): string | null {
   if (daily === null) return null;
   return daily.daysLeft === 1
@@ -345,9 +340,6 @@ function dailyText(daily: DailyAllowance | null, money: Money): string | null {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-  },
-  centeredText: {
-    textAlign: 'center',
   },
   topRow: {
     alignItems: 'center',
@@ -360,10 +352,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Layout.tightGap,
   },
-  askIncome: {
+  hero: {
     alignItems: 'center',
     gap: Layout.sectionGap,
-    paddingVertical: Layout.itemGap,
   },
   cardActions: {
     flexDirection: 'row',

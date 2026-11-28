@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useEntriesBefore } from '@/features/entries/hooks/use-entries-before';
 import { useMonthEntries } from '@/features/entries/hooks/use-month-entries';
 import { useMoves } from '@/features/entries/hooks/use-moves';
 import { usePocketEntries } from '@/features/entries/hooks/use-pocket-entries';
 import { usePockets } from '@/features/entries/hooks/use-pockets';
 import { MAIN_NAME, pocketBalances, pocketsTotal, type Pocket } from '@/features/entries/rules';
-import { monthFigures } from '@/features/home/month-summary';
+import { carriedInto, monthFigures } from '@/features/home/month-summary';
 import { usePlanVersions } from '@/features/plan/hooks/use-plan-versions';
 import { savingsPercentFor } from '@/features/plan/rules';
 import { hapticTick } from '@/shared/haptics';
@@ -78,6 +79,7 @@ function SpacesSheet({ current, onClose }: { current: number | null; onClose: ()
   const pocketEntries = usePocketEntries();
   const moves = useMoves();
   const monthEntries = useMonthEntries(month);
+  const before = useEntriesBefore(month);
   const plan = usePlanVersions();
 
   const balances =
@@ -85,8 +87,15 @@ function SpacesSheet({ current, onClose }: { current: number | null; onClose: ()
       ? pocketBalances(pockets.data, pocketEntries.data, moves.data)
       : [];
   const summary =
-    monthEntries.status === 'ready' && plan.status === 'ready' && moves.status === 'ready'
-      ? monthFigures(monthEntries.data, moves.data, savingsPercentFor(plan.data, month), month, money.unitCents)
+    monthEntries.status === 'ready' && before.status === 'ready' && plan.status === 'ready' && moves.status === 'ready'
+      ? monthFigures(
+          monthEntries.data,
+          moves.data,
+          savingsPercentFor(plan.data, month),
+          month,
+          money.unitCents,
+          carriedInto(before.data, moves.data, month),
+        )
       : null;
 
   function pick(pocketId: number | null) {
@@ -110,8 +119,9 @@ function SpacesSheet({ current, onClose }: { current: number | null; onClose: ()
             <SpaceRow
               pocket={null}
               name={MAIN_NAME}
-              figure={summary && summary.income > 0 ? money.format(summary.left) : null}
-              negative={summary !== null && summary.income > 0 && summary.left < 0}
+              // Main's Available always shows, carried money included (specs/035-carry-over).
+              figure={summary ? money.format(summary.available) : null}
+              negative={summary !== null && summary.available < 0}
               selected={current === null}
               onPress={() => pick(null)}
             />

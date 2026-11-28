@@ -1,0 +1,11 @@
+appId: com.juancrestrepo.cashmind
+---
+# Goes back to the Main space from any space, through the spaces sheet (027).
+- scrollUntilVisible:
+    element: "Space: .*, change"
+    direction: UP
+- tapOn: "Space: .*, change"
+- tapOn: "Main.*"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP

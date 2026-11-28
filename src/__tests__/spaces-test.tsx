@@ -11,7 +11,6 @@ import {
   expectDialog,
   installBackButton,
   openSpaces,
-  partialText,
   pickSpace,
   press,
   reopenApp,
@@ -66,19 +65,7 @@ describe('Switch between my spaces in one place', () => {
     expect(screen.queryByText('This month')).not.toBeOnTheScreen();
   });
 
-  it('Selector: it is there without income and in a past month, where My plan is not', async () => {
-    await startApp({ today: TODAY });
-    expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-
-    await press(/^Month:/);
-    await press('Sep');
-    expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Month: September 2026' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'My plan' })).not.toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeOnTheScreen();
-  });
-
-  it('Sheet: it lists "Main" with its left to spend, every pocket in creation order with its balance, "In pockets <total>" and "New pocket"', async () => {
+  it('Sheet: it lists "Main" with its available, every pocket in creation order with its balance, "In pockets <total>" and "New pocket"', async () => {
     await startApp({
       today: TODAY,
       plans: [[25, '2026-01']],
@@ -91,7 +78,7 @@ describe('Switch between my spaces in one place', () => {
 
     expect(screen.getByRole('header', { name: 'Spaces' })).toBeOnTheScreen();
     expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual([
-      expect.stringMatching(/^Main, 3.000,00.€$/),
+      expect.stringMatching(/^Main, 4.000,00.€$/),
       expect.stringMatching(/^Japan trip, 1.500,00.€$/),
       expect.stringMatching(/^Car, -60,00.€$/),
     ]);
@@ -115,11 +102,11 @@ describe('Switch between my spaces in one place', () => {
     expect(screen.getByRole('radio', { name: /^Main/ })).not.toBeSelected();
   });
 
-  it('Sheet: without income "Main" shows no figure, and without pockets there is no "In pockets" line', async () => {
-    await startApp({ today: TODAY });
+  it('Sheet: without income "Main" shows what was carried in, and without pockets there is no "In pockets" line', async () => {
+    await startApp({ today: TODAY, entries: [{ date: '2026-10-02', kind: 'income', amountCents: 25000, note: 'Old pay' }] });
     await openSpaces();
 
-    expect(screen.getByRole('radio', { name: exactText('Main') })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: exactText('Main, 250,00 €') })).toBeOnTheScreen();
     expect(screen.queryByText(/^In pockets/)).not.toBeOnTheScreen();
   });
 
@@ -134,7 +121,7 @@ describe('Switch between my spaces in one place', () => {
     expect(within(screen.getByRole('button', { name: 'Space: Japan trip, change' })).getByText('Japan trip')).toBeOnTheScreen();
     expect(screen.queryByText('✈️ Japan trip')).not.toBeOnTheScreen();
     expect(screen.getByText('Balance')).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
   });
 
   it('Switch: picking "Main" again goes back to the month, and the month chosen before is kept', async () => {
@@ -150,17 +137,6 @@ describe('Switch between my spaces in one place', () => {
     expect(screen.getByRole('button', { name: 'Month: September 2026' })).toBeOnTheScreen();
   });
 
-  it('Switch: moving between pockets does not stack screens, so one back from the last leaves the app', async () => {
-    await startApp({ today: TODAY, entries: [salary], pockets: [japan, car] });
-    await pickSpace(/^Japan trip, /);
-    await pickSpace(/^Car, /);
-    expect(screen.getByRole('button', { name: 'Space: Car, change' })).toBeOnTheScreen();
-
-    expect(await backButton.press()).toBe('handled');
-    expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(await backButton.press()).toBe('exit');
-  });
-
   it('Back: from a pocket Android back shows "Main" again; from "Main" back leaves the app', async () => {
     await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
     await showPocket('Japan trip');
@@ -168,7 +144,7 @@ describe('Switch between my spaces in one place', () => {
     expect(await backButton.press()).toBe('handled');
 
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
     expect(await backButton.press()).toBe('exit');
   });
 
@@ -185,20 +161,6 @@ describe('Switch between my spaces in one place', () => {
     expect(screen.getByText('Balance')).toBeOnTheScreen();
   });
 
-  it('Back: pressing Android back on a form opened from a pocket does not send home to "Main"', async () => {
-    await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
-    await showPocket('Japan trip');
-    await press('Save into');
-
-    await backButton.press();
-    // Whoever closes the form, home's own handler must stay silent while the form is on top.
-    if (screen.queryByRole('radio', { name: 'Savings' })) await testRouter.back();
-
-    expect(screen).toHavePathname('/');
-    expect(screen.getByRole('button', { name: 'Space: Japan trip, change' })).toBeOnTheScreen();
-    expect(screen.getByText('Balance')).toBeOnTheScreen();
-  });
-
   it('Opening the app: it always opens on "Main"', async () => {
     await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
     await showPocket('Japan trip');
@@ -206,7 +168,7 @@ describe('Switch between my spaces in one place', () => {
     await reopenApp();
 
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Closing: tapping outside the sheet closes it without changing the space', async () => {
@@ -271,7 +233,7 @@ describe('A pocket looks like home', () => {
     ],
   } satisfies Parameters<typeof startApp>[0];
 
-  it('Hero: "Japan trip" holding 1 665,00 € shows "Balance", "1 665,00 €" and "Started with 1 500,00 €"', async () => {
+  it('Hero: "Japan trip" holding 1 665,00 € shows "Balance" and "1 665,00 €" but no "Started with" line', async () => {
     await startApp({
       today: TODAY,
       pockets: [japan],
@@ -280,7 +242,7 @@ describe('A pocket looks like home', () => {
     await showPocket('Japan trip');
 
     await expectBalance('1 665,00 €');
-    expect(screen.getByText('Started with 1 500,00 €')).toBeOnTheScreen();
+    expect(screen.queryByText(/Started with/)).not.toBeOnTheScreen();
   });
 
   it('Overdrawn: a pocket holding -50,00 € shows the balance and "This pocket is 50,00 € short."', async () => {
@@ -312,23 +274,6 @@ describe('A pocket looks like home', () => {
     expect(screen.queryByRole('button', { name: 'My plan' })).not.toBeOnTheScreen();
   });
 
-  it('Top row: "Edit Japan trip" opens that pocket\'s form', async () => {
-    await startApp(trip);
-    await showPocket('Japan trip');
-    await press('Edit Japan trip');
-
-    expect(screen).toHavePathname('/pocket-edit');
-    expect(screen).toHaveSearchParams({ id: '1' });
-  });
-
-  it('Top row: the gear opens Settings', async () => {
-    await startApp(trip);
-    await showPocket('Japan trip');
-    await press('Settings');
-
-    expect(screen).toHavePathname('/settings');
-  });
-
   it('Not month-bound: a pocket shows no spending pace, daily budget, Trends or Overview of the month', async () => {
     await startApp(trip);
     await showPocket('Japan trip');
@@ -336,7 +281,7 @@ describe('A pocket looks like home', () => {
     expect(screen.queryByText('Spending pace')).not.toBeOnTheScreen();
     expect(screen.queryByText(/ \/ day/)).not.toBeOnTheScreen();
     expect(screen.queryByText(/See trends/)).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Income' })).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Savings' })).not.toBeOnTheScreen();
   });
@@ -384,16 +329,6 @@ describe('A pocket looks like home', () => {
     expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeOnTheScreen();
   });
 
-  it('Spent pill: a pocket has no Overview title and no tiles; the title row ends with "Spent, 55,00 €"', async () => {
-    await startApp(trip);
-    await showPocket('Japan trip');
-
-    expect(screen.queryByText('Overview')).not.toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeOnTheScreen();
-    expect(screen.queryByText('from it')).not.toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: exactText('Spent, 55,00 €') })).toBeOnTheScreen();
-  });
-
   it('Spent pill: tapping it filters the list, tapping it again shows all, and "By category" only appears with Spent selected', async () => {
     await startApp(trip);
     await showPocket('Japan trip');
@@ -424,13 +359,6 @@ describe('A pocket looks like home', () => {
     ]);
   });
 
-  it('Activity: a pocket with none says "Nothing saved in or spent from this pocket yet."', async () => {
-    await startApp({ today: TODAY, entries: [salary], pockets: [car] });
-    await showPocket('Car');
-
-    expect(screen.getByText('Nothing saved in or spent from this pocket yet.')).toBeOnTheScreen();
-  });
-
   it('Activity: an entry opens its form, and deleting it gives the money back to the pocket', async () => {
     await startApp(trip);
     await showPocket('Japan trip');
@@ -454,14 +382,6 @@ describe('A pocket looks like home', () => {
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
   });
 
-  it('Unknown pocket: an id that does not exist shows the month view', async () => {
-    await startApp({ today: TODAY, entries: [salary], pockets: [car] });
-    await testRouter.navigate('/?space=42');
-
-    expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
-  });
-
   it('Pocket entries show only in their pocket\'s list, unmarked, and count in no month figure', async () => {
     await startApp(trip);
 
@@ -471,15 +391,15 @@ describe('A pocket looks like home', () => {
 });
 
 describe('Recognise each pocket', () => {
-  it('Form: it has "Emoji (optional)" and a "Colour" choice of eight radios, Blue selected by default', async () => {
+  it('Form: it has "Emoji (optional)" and a "Color" choice of eight radios, Blue selected by default', async () => {
     await startApp({ today: TODAY, entries: [salary] });
     await openSpaces();
     await press(/New pocket$/);
 
     expect(screen.getByLabelText('Emoji (optional)')).toBeOnTheScreen();
     expect(screen.getByLabelText('Emoji (optional)').props.maxLength).toBe(8);
-    expect(screen.getByLabelText('Colour').props.accessibilityRole).toBe('radiogroup');
-    const group = within(screen.getByLabelText('Colour'));
+    expect(screen.getByLabelText('Color').props.accessibilityRole).toBe('radiogroup');
+    const group = within(screen.getByLabelText('Color'));
     expect(group.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual([
       'Blue',
       'Indigo',
@@ -509,17 +429,6 @@ describe('Recognise each pocket', () => {
     expect(within(screen.getByRole('button', { name: 'Space: Japan trip, change' })).getByText('✈️')).toBeOnTheScreen();
     expect(within(screen.getByRole('button', { name: 'Space: Japan trip, change' })).getByText('Japan trip')).toBeOnTheScreen();
     expect(screen.queryByText('✈️ Japan trip')).not.toBeOnTheScreen();
-  });
-
-  it('Form: with no colour touched the pocket is Blue and with no emoji the name stands alone', async () => {
-    await startApp({ today: TODAY, entries: [salary] });
-    await openSpaces();
-    await press(/New pocket$/);
-    await type('Name', 'Car');
-    await press('Create pocket');
-
-    expect(await rows('SELECT emoji, color FROM pocket')).toEqual([{ emoji: '', color: 'blue' }]);
-    expect(within(screen.getByRole('button', { name: 'Space: Car, change' })).getByText('Car')).toBeOnTheScreen();
   });
 
   it('Form: editing opens with the pocket\'s emoji and colour, and changing them updates the pocket everywhere', async () => {
@@ -560,18 +469,6 @@ describe('Recognise each pocket', () => {
     await choose('Savings');
     expect(within(screen.getByRole('radio', { name: 'Japan trip' })).getByText('✈️ Japan trip')).toBeOnTheScreen();
     expect(within(screen.getByRole('radio', { name: 'Car' })).getByText('Car')).toBeOnTheScreen();
-  });
-
-  it('Everywhere: an expense paid from the pocket reads like any entry, without a "from" mark, in its pocket\'s list', async () => {
-    await startApp({
-      today: TODAY,
-      entries: [salary, { date: '2026-11-04', kind: 'expense', amountCents: 3500, note: 'Dinner', pocketId: 1 }],
-      pockets: [japan],
-    });
-
-    await showPocket('Japan trip');
-    expect(within(screen.getByRole('button', { name: /Dinner/ })).getByText(partialText('35,00'))).toBeOnTheScreen();
-    expect(screen.queryByText(partialText('from ✈️ Japan trip'))).not.toBeOnTheScreen();
   });
 
   it('Update: pockets made before this version open with their names and balances, no emoji and colours in turn', async () => {

@@ -1,0 +1,42 @@
+appId: com.juancrestrepo.cashmind
+# Upgrade check, step 1. Run by hand on the PREVIOUS release APK, only when src/db/migrations.ts
+# changed since that release. Clears the data, then records: an income, an expense, two pockets with a
+# saving each and a move between them (a move into Main is no longer possible since 031). verify.yaml then checks the same figures after the upgrade.
+---
+- runFlow: ../subflows/launch-clean.yaml
+- runFlow:
+    file: ../subflows/add-first-income.yaml
+    env:
+      AMOUNT: "2000"
+- runFlow:
+    file: ../subflows/add-entry.yaml
+    env:
+      KIND: Expense
+      CATEGORY: Groceries
+      AMOUNT: "12,50"
+      NOTE: "Cinema"
+      SUBMIT: "Add expense"
+- runFlow:
+    file: ../subflows/save-to-new-pocket.yaml
+    env:
+      POCKET: "Rainy day"
+      AMOUNT: "50"
+- runFlow:
+    file: ../subflows/save-to-new-pocket.yaml
+    env:
+      POCKET: "Trip"
+      AMOUNT: "10"
+# Move 20 from Rainy day to Trip, with the keyboard open.
+- tapOn: "Space: Main, change"
+- tapOn: "Rainy day.*"
+- tapOn: "Move"
+# To already defaults to the first pocket other than From (Trip); tapping "Trip" would hit the From chip.
+- tapOn: "Amount"
+- inputText: "20"
+- tapOn: "Move"
+- extendedWaitUntil:
+    visible: "Balance.*"
+    timeout: 10000
+- runFlow: ../subflows/show-main.yaml
+# 2000 - 12,50 - 50 - 10 = 1 927,50 (the move changes no Main figure).
+- assertVisible: ".*Available.*1.927,50.€.*"

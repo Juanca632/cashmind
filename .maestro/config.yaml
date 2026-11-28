@@ -1,2 +1,4 @@
+# Only the top-level flows run with `maestro test .maestro/`. `*.yaml` does not look into
+# subfolders, so `subflows/` and `upgrade/` (run by hand, see README) are left out on purpose.
 flows:
   - "*.yaml"

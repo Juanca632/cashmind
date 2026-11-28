@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
@@ -22,7 +23,7 @@ import { TextField } from '@/shared/ui/text-field';
 import { ThemedText } from '@/shared/ui/themed-text';
 import { ThemedView } from '@/shared/ui/themed-view';
 
-/** Makes a pocket, or renames one and changes what it started with (specs/025-pockets). */
+/** Makes a pocket, or changes one's name, emoji or colour; its starting amount is set only when it is made. */
 export default function PocketEditScreen() {
   const params = useLocalSearchParams<{ id?: string; show?: string }>();
   // From the spaces sheet, home shows the new pocket once it is made; from a form, back returns there.
@@ -42,9 +43,10 @@ function PocketEditLoader({ id }: { id: number }) {
 
 function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse: boolean; showAfter: boolean }) {
   const db = useSQLiteContext();
+  const headerHeight = useHeaderHeight();
   const money = useMoney();
   const [name, setName] = useState(pocket?.name ?? '');
-  const [startText, setStartText] = useState(pocket && pocket.startingCents > 0 ? money.toInput(pocket.startingCents) : '');
+  const [startText, setStartText] = useState('');
   const [emoji, setEmoji] = useState(pocket?.emoji ?? '');
   const [color, setColor] = useState<PocketColor>(pocket?.color ?? 'blue');
   const form = JSON.stringify({ name, startText, emoji, color });
@@ -55,10 +57,10 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
   // Problems show once the user tries to save, or as soon as a typed name is too long.
   const [tried, setTried] = useState(false);
 
-  // An empty starting amount is 0; anything typed must read as an amount.
-  const startingCents = startText.trim() === '' ? 0 : money.parse(startText);
-  const input = { name, startingCents: startingCents ?? 0, emoji, color };
-  const errors = startingCents === null ? [] : validatePocket(input);
+  // An empty starting amount is 0; anything typed must read as an amount. Only a new pocket has one.
+  const startingCents = pocket || startText.trim() === '' ? 0 : money.parse(startText);
+  const changes = { name, emoji, color };
+  const errors = startingCents === null ? [] : validatePocket({ ...changes, startingCents });
   const nameError =
     errors.includes('pocket-name') && (tried || name.trim() !== '') ? pocketErrorMessage('pocket-name') : null;
   const startError =
@@ -72,11 +74,11 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
       return;
     }
     if (pocket) {
-      submit(() => editPocket(db, pocket.id, input));
+      submit(() => editPocket(db, pocket.id, changes));
       return;
     }
     submit(
-      () => addPocket(db, input),
+      () => addPocket(db, { ...changes, startingCents: startingCents ?? 0 }),
       'save',
       showAfter ? (result) => ({ pathname: '/', params: { space: String(result.id) } }) : undefined,
     );
@@ -86,7 +88,7 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
     if (!pocket) return;
     ask({
       title: `Delete ${pocket.name}?`,
-      message: 'The pocket is empty, so nothing else is deleted.',
+      message: "This can't be undone.",
       cancel: 'Cancel',
       confirm: 'Delete',
       // Home would show a pocket that is gone, so it goes back to the month.
@@ -95,12 +97,14 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    // The screen sits under the stack header, so the keyboard offset includes it (Expo keyboard guide).
+    <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ThemedView style={styles.screen}>
         <Stack.Screen options={{ title: pocket ? 'Edit pocket' : 'New pocket' }} />
         {discardDialog}
         {confirmDialog}
-        <ScreenScroll>
+        {/* The main button stays under the content, above the keyboard. */}
+        <ScreenScroll footer={<Button label={pocket ? 'Save changes' : 'Create pocket'} disabled={submitting} onPress={onSave} />}>
           <TextField
             label="Name"
             placeholder="Japan trip"
@@ -122,20 +126,23 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
 
           <View style={styles.section}>
             <ThemedText type="small" themeColor="textSecondary">
-              Colour
+              Color
             </ThemedText>
             <ColorChoices value={color} onChange={setColor} />
           </View>
 
-          <ThemedText type="small" themeColor="textSecondary">
-            Already saved for it before using the app (optional)
-          </ThemedText>
-          <AmountField value={startText} onChangeText={setStartText} error={startError} />
-          <ThemedText type="small" themeColor="textSecondary">
-            This starting amount is not counted as this month&apos;s savings.
-          </ThemedText>
+          {pocket === null ? (
+            <>
+              <ThemedText type="small" themeColor="textSecondary">
+                Money already in it (optional)
+              </ThemedText>
+              <AmountField value={startText} onChangeText={setStartText} error={startError} />
+              <ThemedText type="small" themeColor="textSecondary">
+                Can&apos;t be changed later. Not counted as this month&apos;s savings.
+              </ThemedText>
+            </>
+          ) : null}
 
-          <Button label={pocket ? 'Save changes' : 'Create pocket'} disabled={submitting} onPress={onSave} />
           {pocket === null ? null : inUse ? (
             <ThemedText type="small" themeColor="textSecondary">
               A pocket with savings, spending or moves can&apos;t be deleted. You can rename it.

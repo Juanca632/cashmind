@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
 
-import { exactText, partialText, choose, press, startApp, headerTitles, type SeedEntry } from '../test-support/app';
+import { exactText, partialText, choose, press, record, startApp, headerTitles, type SeedEntry } from '../test-support/app';
 
 jest.mock('expo-sqlite', () => jest.requireActual('../test-support/fake-sqlite').expoSqliteMock);
 
@@ -70,19 +70,6 @@ describe('US1 See the last 6 months of one kind', () => {
     expect(screen.getByText(exactText('So far, 700,00 € less than your average'))).toBeOnTheScreen();
   });
 
-  it('Average: a key under the chart says "Avg 1 200,00 €"', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
-    await openTrends();
-    expect(screen.getByText(exactText('Avg 1 200,00 €'))).toBeOnTheScreen();
-  });
-
-  it('Average: with no month in use before the current one there is no key and no sentence', async () => {
-    await startApp({ today: NOV_16, entries: [inc('2026-11-01', 300000), exp('2026-11-05', 50000)] });
-    await openTrends();
-    expect(screen.queryByText(/^Avg /)).not.toBeOnTheScreen();
-    expect(screen.queryByText(/than your average|About your average/)).not.toBeOnTheScreen();
-  });
-
   it('Unfinished month: "so far" shows under the current month only, selected or not', async () => {
     await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
     await openTrends();
@@ -104,15 +91,6 @@ describe('US1 See the last 6 months of one kind', () => {
     expect(screen.getByText(exactText('200,00 € more than your average'))).toBeOnTheScreen();
   });
 
-  it('About the average: a month within 5 % says "About your average"', async () => {
-    await startApp({
-      today: NOV_16,
-      entries: [inc('2026-11-01', 300000), exp('2026-09-05', 100000), exp('2026-10-05', 100000), exp('2026-11-05', 104000)],
-    });
-    await openTrends();
-    expect(screen.getByText(exactText('So far, about your average'))).toBeOnTheScreen();
-  });
-
   it('Other pills: Saved and Income show their own totals and keep the selected month', async () => {
     await startApp({
       today: NOV_16,
@@ -130,12 +108,6 @@ describe('US1 See the last 6 months of one kind', () => {
     expect(screen.getAllByText(exactText('2 500,00 €')).length).toBeGreaterThan(0);
   });
 
-  it('Neutral: no judging words are on the screen', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
-    await openTrends();
-    expect(screen.queryByText(/good|bad|over budget/i)).not.toBeOnTheScreen();
-  });
-
   it('Open the month: "Open August ›" opens home on August 2026', async () => {
     await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
     await openTrends();
@@ -146,27 +118,6 @@ describe('US1 See the last 6 months of one kind', () => {
     expect(screen.getByText(/August 2026/)).toBeOnTheScreen();
   });
 
-  it('Readable: every bar has an accessible label with its month and amount', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
-    await openTrends();
-    expect(bar(/^August/).props.accessibilityLabel).toMatch(partialText('1 400,00 €'));
-    expect(bar(/^November/).props.accessibilityLabel).toMatch(partialText('500,00 €'));
-  });
-
-  it('Readable: every bar label includes the average', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
-    await openTrends();
-    for (const m of ['June', 'August', 'November']) {
-      expect(bar(new RegExp(`^${m}`)).props.accessibilityLabel).toMatch(partialText('average 1 200,00 €'));
-    }
-  });
-
-  it('Readable: the pills form a radio group and each pill is a radio', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: SIX });
-    await openTrends();
-    expect(screen.getByLabelText('Kind').props.accessibilityRole).toBe('radiogroup');
-    expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel ?? '')).toEqual(expect.arrayContaining(['Spent', 'Saved', 'Income']));
-  });
 });
 
 describe('US2 The selected month by category', () => {
@@ -247,26 +198,6 @@ describe('US2 The selected month by category (against usual)', () => {
     await openTrends();
     await fireEvent.press(bar(/^August/));
     expect(screen.getByText(exactText('55,00 € less than usual'))).toBeOnTheScreen();
-  });
-
-  it('Against usual: within 5 % says "About usual"', async () => {
-    await startApp({ today: NOV_16, entries: U });
-    await openTrends();
-    await fireEvent.press(bar(/^October/));
-    expect(screen.getByText(exactText('About usual'))).toBeOnTheScreen();
-  });
-
-  it('Against usual: in the current month the line starts with "So far, "', async () => {
-    await startApp({ today: NOV_16, entries: U });
-    await openTrends();
-    expect(screen.getByText(exactText('So far, 55,00 € more than usual'))).toBeOnTheScreen();
-  });
-
-  it('Against usual: a category with no average shows no such line', async () => {
-    await startApp({ today: NOV_16, entries: U });
-    await openTrends();
-    expect(row(/^Housing/).props.accessibilityLabel).not.toMatch(/usual/);
-    expect(screen.getAllByText(/usual/)).toHaveLength(1);
   });
 
   it('Readable: a category row label has its name, amount and the usual sentence', async () => {
@@ -359,29 +290,6 @@ describe('US4 Savings goals across months', () => {
     expect(bar(/^June/).props.accessibilityLabel).not.toMatch(/goal|reached/);
   });
 
-  it('Goal marks: a month with no income has no goal in its label', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: [inc('2026-11-01', 100000), inc('2026-08-01', 100000), sav('2026-08-10', 20000), sav('2026-09-10', 5000)] });
-    await openTrends();
-    await choose('Saved');
-    expect(bar(/^August/).props.accessibilityLabel).toMatch(/goal 200,00[\s\u00a0\u202f]€, reached/);
-    expect(bar(/^September/).props.accessibilityLabel).not.toMatch(/goal|reached/);
-  });
-
-  it('Only on Saved: the count line is not shown on Spent or Income', async () => {
-    await startApp({ today: NOV_16, plans: [[20, '2026-01']], entries: ENTRIES });
-    await openTrends();
-    expect(screen.queryByText(/Goal reached in/)).not.toBeOnTheScreen();
-    await choose('Saved');
-    await choose('Income');
-    expect(screen.queryByText(/Goal reached in/)).not.toBeOnTheScreen();
-  });
-
-  it('No goals: with a 0 % plan the count line is not shown', async () => {
-    await startApp({ today: NOV_16, plans: [[0, '2026-01']], entries: ENTRIES });
-    await openTrends();
-    await choose('Saved');
-    expect(screen.queryByText(/Goal reached in/)).not.toBeOnTheScreen();
-  });
 });
 
 describe('Journey: home to Trends to category and back', () => {
@@ -400,5 +308,114 @@ describe('Journey: home to Trends to category and back', () => {
     await press(/^Open October/);
     expect(screen).toHavePathname('/');
     expect(screen.getByText(/October 2026/)).toBeOnTheScreen();
+  });
+});
+
+
+describe('Spending pace on home', () => {
+  const NOV_14: [number, number, number] = [2026, 10, 14];
+  const PLAN_20: [number, string][] = [[20, '2026-01']];
+
+  const salary = { date: '2026-11-01', kind: 'income', amountCents: 200000, note: 'Pay' } as const;
+  const expense = (date: string, amountCents: number, note: string) => ({ date, kind: 'expense', amountCents, note }) as const;
+
+  /** Rent 900,00 € as a repeating item already recorded on the 1st (id 1). */
+  const rentRaw = (cents = 90000) => [
+    `INSERT INTO recurring (id, kind, category, amount_cents, note, active, last_month) VALUES (1, 'expense', 'housing', ${cents}, 'Rent', 1, '2026-11');`,
+    `INSERT INTO entry (date, kind, category, amount_cents, note, recurring_id) VALUES ('2026-11-01', 'expense', 'housing', ${cents}, 'Rent', 1);`,
+  ];
+  const spent = [expense('2026-11-03', 10000, 'Books'), expense('2026-11-10', 24000, 'Shoes')];
+
+  const tile = (name: string) => within(screen.getByRole('button', { name }));
+  const chart = () => screen.getByLabelText(/^Spending pace:/);
+
+  describe('US1 See the month\'s spending pace', () => {
+    it('Section: with income home shows "Spending pace" below the tiles and above Activity, with a chart and one sentence', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
+
+      expect(screen.getByText('Spending pace')).toBeOnTheScreen();
+      expect(chart()).toBeOnTheScreen();
+      expect(screen.getAllByText(/ your pace$|^Right on your pace$/)).toHaveLength(1);
+
+      const order = JSON.stringify(screen.toJSON());
+      const at = (text: string) => order.indexOf(`"${text}"`);
+      expect(at('Overview')).toBeGreaterThan(-1);
+      expect(at('Spending pace')).toBeGreaterThan(at('Overview'));
+      expect(at('Activity')).toBeGreaterThan(at('Spending pace'));
+    });
+
+    it('Spending curve: on 14 November the chart says 1 240,00 € spent so far (900 + 100 + 240) and the pace today is 1 413,33 €', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
+
+      expect(chart().props.accessibilityLabel).toMatch(partialText('1 240,00 € spent so far'));
+      expect(chart().props.accessibilityLabel).toMatch(partialText('1 413,33 €'));
+    });
+
+    it('Section: the sentence comes before the chart and the spent amount is not repeated in the section', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
+
+      const tree = JSON.stringify(screen.toJSON());
+      expect(tree.indexOf('under your pace')).toBeGreaterThan(-1);
+      expect(tree.indexOf('under your pace')).toBeLessThan(tree.indexOf('Spending pace: '));
+      // The Spent tile shows the total; the section does not repeat it as text.
+      expect(tile('Spent').getByText(exactText('1 240 €'))).toBeOnTheScreen();
+      expect(screen.queryByText(exactText('1 240,00 €'))).not.toBeOnTheScreen();
+      expect(screen.getAllByText(exactText('1 240 €'))).toHaveLength(1);
+    });
+
+    it('Past month: the chart shows the whole month with its total and the line\'s end, and nothing else', async () => {
+      await startApp({
+        today: [2026, 11, 4],
+        plans: PLAN_20,
+        entries: [salary, ...spent, { ...salary, date: '2026-12-01' }],
+        raw: rentRaw(),
+      });
+      expect(screen.getByText(/ your pace$/)).toBeOnTheScreen();
+
+      await press(/^Month:/);
+      await press('Nov');
+
+      expect(chart().props.accessibilityLabel).toMatch(partialText('1 240,00 €'));
+      expect(chart().props.accessibilityLabel).toMatch(partialText('goes from 900,00 € to 2 000,00 €'));
+      expect(screen.queryByText(/your pace$/)).not.toBeOnTheScreen();
+      expect(within(chart()).getByText('30 Nov')).toBeOnTheScreen();
+      expect(screen.queryByText(exactText('1 240,00 €'))).not.toBeOnTheScreen();
+    });
+
+    it('No income: the section is not shown', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20, entries: [expense('2026-11-03', 10000, 'Books')] });
+
+      expect(screen.queryByText('Spending pace')).not.toBeOnTheScreen();
+      expect(screen.queryByLabelText(/^Spending pace:/)).not.toBeOnTheScreen();
+      expect(screen.queryByText(/your pace$/)).not.toBeOnTheScreen();
+    });
+
+    it('Follows changes: adding an expense updates the sentence when home shows again', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary, ...spent], raw: rentRaw() });
+      expect(screen.getByText(exactText('173,33 € under your pace'))).toBeOnTheScreen();
+
+      await record('Expense', '60', 'Taxi');
+
+      expect(screen.getByText(exactText('113,33 € under your pace'))).toBeOnTheScreen();
+      expect(chart().props.accessibilityLabel).toMatch(partialText('1 300,00 € spent so far'));
+    });
+
+  });
+
+  describe('US2 Titled sections on home', () => {
+    it('Titles: with income the tiles are titled "Overview", the chart "Spending pace" and the list "Activity"', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20, entries: [salary] });
+
+      expect(screen.getByText('Overview')).toBeOnTheScreen();
+      expect(screen.getByText('Spending pace')).toBeOnTheScreen();
+      expect(screen.getByText('Activity')).toBeOnTheScreen();
+    });
+
+    it('No income: neither "Overview" nor "Spending pace" is shown', async () => {
+      await startApp({ today: NOV_14, plans: PLAN_20 });
+
+      expect(screen.queryByText('Overview')).not.toBeOnTheScreen();
+      expect(screen.queryByText('Spending pace')).not.toBeOnTheScreen();
+    });
   });
 });

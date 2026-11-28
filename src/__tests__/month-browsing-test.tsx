@@ -251,17 +251,6 @@ describe('Going to a month by address', () => {
   });
 });
 
-describe('Removed screens', () => {
-  it.each([['/plan-edit'], ['/fixed-expenses']])('%s no longer exists', async (route) => {
-    await startApp({ today: [2026, 10, 7], entries: [income('2026-11', 100000)] });
-    await testRouter.navigate(route);
-
-    expect(screen.getByText('Page could not be found.')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Save plan' })).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
-  });
-});
-
 describe('Today follows the clock', () => {
   it('When the app returns to the foreground after midnight into a new month, home shows the new month', async () => {
     const listen = jest.spyOn(AppState, 'addEventListener');

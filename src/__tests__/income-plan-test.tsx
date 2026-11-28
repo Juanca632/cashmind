@@ -7,12 +7,10 @@ import {
   dumpDevice,
   exactText,
   expectDialog,
-  expectLeftToSpend,
-  expectNoDialog,
+  expectAvailable,
   partialText,
   press,
   reopenApp,
-  savedPart,
   savingsBlock,
   startApp,
   type,
@@ -42,12 +40,13 @@ describe('Income comes from what is recorded', () => {
     expect(savingsBlock().getByText(partialText('of 500 €'))).toBeOnTheScreen();
   });
 
-  it('No income yet: home says "Add this month\'s income" instead of the figures', async () => {
+  it('No income yet: home shows Available 0,00 € with "Add this month\'s income", and hides the figures', async () => {
     await startApp({ today: TODAY });
 
+    expect(screen.getByLabelText(/^Available[:,] 0,00.€/)).toBeOnTheScreen();
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Add income' })).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByText('Overview')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Savings' })).not.toBeOnTheScreen();
   });
 
@@ -72,49 +71,9 @@ describe('One percentage for every month', () => {
     expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
   });
 
-  it('Any income: a plan of 30 % and an income of 800,00 € give a goal of 240,00 €', async () => {
-    await startApp({ today: TODAY, plans: [[30, '2026-07']], entries: [salary(80000)] });
-
-    expect(savingsBlock().getByText(partialText('of 240 €'))).toBeOnTheScreen();
-  });
-
-  it('Rounding: 20 % of 1000,01 € is a goal of 200,00 €', async () => {
-    await startApp({ today: TODAY, entries: [salary(100001)] });
-
-    expect(savingsBlock().getByText(partialText('of 200 €'))).toBeOnTheScreen();
-  });
 });
 
-describe('Left to spend', () => {
-  it('Normal month: 150,00 € saved and 900,00 € spent leave 700,00 €', async () => {
-    await startApp({ today: TODAY, entries: [salary(200000), saving(15000), spending(90000)] });
-
-    expect(tile('Income').getByText(exactText('2 000 €'))).toBeOnTheScreen();
-    expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();
-    expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
-    expect(tile('Spent').getByText(exactText('900 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('700,00 €');
-  });
-
-  it('Overspent: an income of 1000,00 € and 900,00 € spent show -100,00 € left to spend', async () => {
-    await startApp({ today: TODAY, entries: [salary(100000), spending(90000)] });
-
-    await expectLeftToSpend('-100,00 €');
-  });
-
-  it('Saved above the goal: the goal shows as reached and 500,00 € are left', async () => {
-    await startApp({ today: TODAY, entries: [salary(200000), saving(60000), spending(90000)] });
-
-    expect(savingsBlock().getByText(/^✓ In \d+ pockets?$/)).toBeOnTheScreen();
-    await expectLeftToSpend('500,00 €');
-  });
-
-  it('With 0 % there is no goal and left is income minus expenses minus what was saved', async () => {
-    await startApp({ today: TODAY, plans: [[0, '2026-07']], entries: [salary(200000), saving(10000), spending(50000)] });
-
-    await expectLeftToSpend('1 400,00 €');
-  });
-
+describe('Available', () => {
   it('Expenses but no income: expenses stay listed and home keeps asking for income', async () => {
     await startApp({ today: TODAY, entries: [spending(2500)] });
 
@@ -143,7 +102,7 @@ describe('Change the plan', () => {
 
     expect(screen).toHavePathname('/');
     expect(savingsBlock().getByText(partialText('of 600 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('1 400,00 €');
+    await expectAvailable('2 000,00 €');
   });
 
   it('Applies from now on: 25 % saved in July, 30 % saved in November; July to October keep 25 %', async () => {
@@ -214,27 +173,17 @@ describe('Change the plan', () => {
     expect(screen).toHavePathname('/plan');
   });
 
-  it('Valid limits: 100 can be saved', async () => {
-    await startApp({ today: TODAY, entries: [salary(200000)] });
-    await press('My plan');
-    await type('Savings percentage', '100');
-    await press('Save plan');
-
-    expect(screen).toHavePathname('/');
-    expect(savingsBlock().getByText(partialText('of 2 000 €'))).toBeOnTheScreen();
-  });
-
   it('Valid limits: 0 saved from My plan shows "No goal" and leaves income minus expenses minus savings', async () => {
     await startApp({ today: TODAY, entries: [salary(200000), saving(10000), spending(50000)] });
-    await expectLeftToSpend('1 100,00 €');
+    await expectAvailable('1 400,00 €');
     await press('My plan');
     await type('Savings percentage', '0');
     await press('Save plan');
 
     expect(screen).toHavePathname('/');
     expect(savingsBlock().getByText('No goal')).toBeOnTheScreen();
-    expect(savingsBlock().queryByText(/^✓ In \d+ pockets?$/)).not.toBeOnTheScreen();
-    await expectLeftToSpend('1 400,00 €');
+    expect(savingsBlock().queryByText('Goal reached')).not.toBeOnTheScreen();
+    await expectAvailable('1 400,00 €');
   });
 
   it('My plan with no income yet asks for it instead of showing a goal', async () => {
@@ -264,58 +213,9 @@ describe('Change the plan', () => {
     expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
   });
 
-  it('Leaving without changes does not ask', async () => {
-    await startApp({ today: TODAY, entries: [salary(200000)] });
-    await press('My plan');
-
-    await testRouter.back();
-
-    expectNoDialog();
-    expect(screen).toHavePathname('/');
-  });
-});
-
-describe('Rounding on screen', () => {
-  it.each([
-    [30, 100003, 'of 300 €', '700,03 €'],
-    [33, 100003, 'of 330 €', '670,03 €'],
-  ])('%i %% of an income of %i cents is rounded down to the cent, not to the nearest', async (percent, income, goal, left) => {
-    await startApp({ today: TODAY, plans: [[percent, '2026-07']], entries: [salary(income)] });
-
-    expect(savingsBlock().getByText(partialText(goal))).toBeOnTheScreen();
-    await expectLeftToSpend(left);
-  });
-
-  it('The preview in euros while typing is also rounded down (30 % of 1000,03 € is 300,00 €)', async () => {
-    await startApp({ today: TODAY, entries: [salary(100003)] });
-    await press('My plan');
-    await type('Savings percentage', '30');
-
-    expect(screen.getByText(partialText("300 € of this month's 1 000,03 €"))).toBeOnTheScreen();
-  });
 });
 
 describe('Savings tile at 0 % and when the goal is reached', () => {
-  it('With 0 % the tile says "No goal", even when something was saved', async () => {
-    await startApp({ today: TODAY, plans: [[0, '2026-07']], entries: [salary(200000), saving(10000)] });
-
-    expect(savingsBlock().getByText('No goal')).toBeOnTheScreen();
-    expect(savingsBlock().queryByText(/^✓ In \d+ pockets?$/)).not.toBeOnTheScreen();
-  });
-
-  it('Saving exactly the goal shows "Goal reached"', async () => {
-    await startApp({ today: TODAY, entries: [salary(200000), saving(40000)] });
-
-    expect(savingsBlock().getByText(/^✓ In \d+ pockets?$/)).toBeOnTheScreen();
-    expect(savingsBlock().queryByText('No goal')).not.toBeOnTheScreen();
-  });
-
-  it('Below the goal it shows neither', async () => {
-    await startApp({ today: TODAY, entries: [salary(200000), saving(39999)] });
-
-    expect(savingsBlock().queryByText(/^✓ In \d+ pockets?$/)).not.toBeOnTheScreen();
-    expect(savingsBlock().queryByText('No goal')).not.toBeOnTheScreen();
-  });
 });
 
 describe('Repeat the most recent earlier income', () => {

@@ -1,0 +1,21 @@
+appId: com.juancrestrepo.cashmind
+---
+# Env: POCKET (name of the new pocket), AMOUNT. Starts on home of a month that already has income.
+# A saving needs a pocket (025): make one from the form's "New pocket", pick it and save into it.
+- tapOn: "Add expense"
+- tapOn: "Savings"
+- tapOn: ".*New pocket"
+- tapOn: "Name"
+- inputText: ${POCKET}
+- hideKeyboard
+- tapOn: "Create pocket"
+- tapOn: ${POCKET}
+- tapOn: "Amount"
+- inputText: ${AMOUNT}
+- hideKeyboard
+- tapOn:
+    text: "Add to savings"
+    index: 1
+- extendedWaitUntil:
+    visible: "My plan"
+    timeout: 10000

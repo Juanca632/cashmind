@@ -1,0 +1,24 @@
+appId: com.juancrestrepo.cashmind
+# Upgrade check, step 2. Run by hand right after `adb install -r <rc.apk>` over the build that ran
+# seed.yaml. It never clears the data: everything seed.yaml recorded must still be there.
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "My plan"
+    timeout: 15000
+- assertVisible: ".*Available.*1.927,50.€.*"
+- scrollUntilVisible:
+    element: "Cinema.*"
+- assertVisible: "Cinema.*"
+- scrollUntilVisible:
+    element: "Space: Main, change"
+    direction: UP
+- tapOn: "Space: Main, change"
+- assertVisible: "Rainy day.*30,00.€.*"
+- assertVisible: "Trip.*30,00.€.*"
+- assertVisible: ".*In pockets.*60,00.€.*"
+- back
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP

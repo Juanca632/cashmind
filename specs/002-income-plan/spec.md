@@ -6,13 +6,13 @@
 
 **Status**: Implemented
 
-**Input**: Migrated from the OpenSpec `income-plan` capability; simplified by `008-simple-plan`; updated by 017-entry-and-daily-budget, 024-currency, 026-pocket-spending, 030-split-savings, 031-pocket-moves-only and 032-whole-pesos. History is in `docs/openspec-archive/`.
+**Input**: Migrated from the OpenSpec `income-plan` capability; simplified by `008-simple-plan`; updated by 017-entry-and-daily-budget, 024-currency, 026-pocket-spending, 030-split-savings, 031-pocket-moves-only, 032-whole-pesos, 034-available-money and 035-carry-over. History is in `docs/openspec-archive/`.
 
 This is a baseline spec: it describes the current behavior of the app and is kept up to date when a later feature changes that behavior.
 
 ## Purpose
 
-The plan is one number: the whole percentage of each month's recorded income the user wants to save. From it and the month's entries the app shows how much is left to spend.
+The plan is one number: the whole percentage of each month's recorded income the user wants to save. From it and the month's entries the app shows how far the month's savings are from the goal; what is available is Main's money not yet spent or saved, carried from month to month like a bank account.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -39,15 +39,16 @@ The plan is one number: the whole percentage of each month's recorded income the
 
 ---
 
-### User Story 3 - Left to spend
+### User Story 3 - Available
 
 **Implements**: FR-004
 
 **Acceptance Scenarios**:
 
-1. *Normal month*: **Given** 20 % and an income of 2000,00 €, **When** 150,00 € are saved and 900,00 € spent, **Then** home shows savings 150,00 € of 400,00 € with the goal bar a little over a third full, spent 900,00 € and 700,00 € left to spend
-2. *Overspent*: **Given** 20 % and an income of 1000,00 €, **When** 900,00 € are spent, **Then** the month card turns red and shows -100,00 € left to spend; it is green again once left to spend is 0 or more
-3. *Saved above the goal*: **Given** 20 % and an income of 2000,00 €, **When** 600,00 € are saved and 900,00 € spent, **Then** the goal shows as reached with a full bar and 500,00 € are left
+1. *Normal month*: **Given** 20 % and an income of 2000,00 €, **When** 150,00 € are saved and 900,00 € spent, **Then** home shows savings 150 € of 400 € with the goal bar a little over a third full and "250,00 € more to reach your goal", spent 900,00 € and 950,00 € available
+2. *Overspent*: **Given** 20 % and an income of 1000,00 €, **When** 100,00 € are saved and 1000,00 € spent, **Then** the month card turns red and shows -100,00 € available; it is green again once available is 0 or more
+3. *Saved above the goal*: **Given** 20 % and an income of 2000,00 €, **When** 600,00 € are saved and 900,00 € spent, **Then** the block says "Goal reached" with a full bar and 500,00 € are available
+4. *Not all saved*: **Given** a goal of 1325,00 €, **When** 1300,00 € are saved, **Then** the 25,00 € not saved stay in available (see 034)
 
 ---
 
@@ -84,7 +85,7 @@ The plan is one number: the whole percentage of each month's recorded income the
 - **FR-001** (Income comes from what is recorded): A month's income SHALL be the sum of its income entries (see 001). The plan SHALL NOT store an income.
 - **FR-002** (One percentage): The plan SHALL be one whole percentage from 0 to 100. With no saved plan every month uses 20 %.
 - **FR-003** (Savings goal): A month's goal SHALL be its percentage of that month's income, rounded down to the cent, or to the whole peso in Colombian peso (see 032).
-- **FR-004** (Left to spend): When the selected month has income, home SHALL show the income, what was saved against the goal, what was spent and what is left to spend = income + money moved into Main from pockets − expenses − the larger of the goal and what was saved (see 028); new moves into Main can no longer be made, so only those stored by earlier versions count (see 031). It can be negative. Income and Spent are tiles; savings are one wide block under them (see 030). With a goal above 0 it shows saved of goal and a bar filled to saved ÷ goal (full at most); with a 0 % plan it says "No goal" and has no bar. The month card is red while left to spend is below 0 and green otherwise (added by 012-polish). In the current month, while left to spend is above 0, the card also says what can be spent per day: "≈ X / day · N days left" with N the days left including today and X = left to spend ÷ N rounded down to the cent, or "Today: X" on the last day (added by 017). A month with no income asks for it and offers repeating the most recent earlier month's total as one income with the note "Monthly income", dated today, or the month's last day in a past month. Below the tiles (titled "Overview"), a "Spending pace" chart SHALL show the month's expenses added up day by day against a straight pace line from the month's repeating expenses to income plus money moved into Main minus the larger of the goal and what was saved, with a sentence comparing them in the current month (see 019); its title has a "See trends ›" link to the last six months side by side (see 020). Expenses paid from a pocket are left out of every one of these figures (see 026). In the current month it also says "<X> to split" (goal − the month's savings, at least 0), and tapping it opens Split, which shares X over the pockets in the proportions of the most recent earlier month with savings and records one saving per pocket; once saved reaches the goal it says "✓ In N pockets" (see 030).
+- **FR-004** (Available): Home SHALL always show what is available = what earlier months carried in + income + money moved into Main from pockets − expenses − what was saved; the goal is never taken out (see 034). What a month carries in is the same sum over everything recorded before it, so a month that ended short carries its shortfall on; editing an earlier month changes every later one (see 035). When the selected month has income, home SHALL also show the income, what was saved against the goal and what was spent. Only moves into Main stored by earlier versions exist, as new ones can no longer be made (see 028, 031). It can be negative. Income and Spent are tiles; savings are one wide block under them, which filters home's list like the tiles (see 001 FR-009). With a goal above 0 it shows saved of goal and a bar filled to saved ÷ goal (full at most), and a line: "<goal − saved> more to reach your goal" in the current month while saved is below the goal, "Goal reached" once it reaches it, nothing in a past month below the goal; with a 0 % plan it says "No goal" and has no bar. The month card is red while available is below 0 and green otherwise (added by 012-polish). In the current month, while available is above 0, the card also says what can be spent per day: "≈ X / day · N days left" with N the days left including today and X = available ÷ N rounded down to the cent, or "Today: X" on the last day (added by 017). A month with no income still shows what is available, with the line "Add this month's income" in place of the daily budget, and offers adding income or repeating the most recent earlier month's total as one income with the note "Monthly income", dated today, or the month's last day in a past month. Below the tiles (titled "Overview"), a "Spending pace" chart SHALL show the month's expenses added up day by day against a straight pace line from the month's repeating expenses to what was carried in plus income plus money moved into Main minus what was saved, with a sentence comparing them in the current month (see 019); its title has a "See trends ›" link to the last six months side by side (see 020). Expenses paid from a pocket are left out of every one of these figures (see 026).
 - **FR-005** (Plan screen): My plan SHALL show the percentage and, while typing, the goal in the selected currency for this month's income (or, with no income yet, ask for it), and SHALL save it. Leaving with unsaved changes SHALL ask before discarding them. It SHALL also list the income and expenses that repeat every month (savings never repeat, see 030), with the sum of the monthly expenses as "Fixed costs", and let the user add, change or stop a monthly entry (see 018). It is not offered from past months.
 - **FR-006** (Plan history): Saving SHALL apply from the current month onwards; every past month keeps the percentage that applied to it. Saving again in the same month replaces that month's version.
 - **FR-007** (Changes that cannot be saved): The system SHALL validate the percentage before storing it, and SHALL show a message and keep the screen open when the save is rejected or fails.

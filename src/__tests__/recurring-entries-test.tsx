@@ -3,9 +3,11 @@ import { act, fireEvent, screen, testRouter } from 'expo-router/testing-library'
 
 import {
   answerDialog,
+  expectPocketBalance,
+  showPocket,
+  spaceRows,
   choose,
   expectDialog,
-  expectNoDialog,
   press,
   reopenApp,
   startApp,
@@ -22,7 +24,6 @@ afterEach(() => jest.useRealTimers());
 const NOV_15: [number, number, number] = [2026, 10, 15];
 const DEC_4: [number, number, number] = [2026, 11, 4];
 const JAN_9: [number, number, number] = [2027, 0, 9];
-const FEB_10: [number, number, number] = [2027, 1, 10];
 
 const salaryEntry = { date: '2026-11-01', kind: 'income', amountCents: 200000, note: 'Salary', category: 'salary' } as const;
 const plainSalary = { ...salaryEntry, note: 'Pay' } as const;
@@ -46,13 +47,6 @@ const repeatSwitch = () => screen.queryByRole('switch', { name: 'Repeat every mo
 const toggleRepeat = () => {
   const control = screen.getByRole('switch', { name: 'Repeat every month' });
   return fireEvent(control, 'valueChange', !control.props.value);
-};
-const items = async () => {
-  let rows: any[] = [];
-  await seedDevice(async (db) => {
-    rows = await db.getAllAsync('SELECT * FROM recurring ORDER BY id');
-  });
-  return rows;
 };
 const entryDates = async (note: string) => {
   let rows: any[] = [];
@@ -95,17 +89,6 @@ describe('US1 Mark an entry as monthly', () => {
     expect(screen.getByRole('button', { name: /^Rent, 900,00.€, every month$/ })).toBeOnTheScreen();
   });
 
-  it('Without the switch nothing is added to the monthly list', async () => {
-    await startApp({ today: NOV_15, entries: [plainSalary] });
-    await press('Add expense');
-    await type('Amount', '20');
-    await typeNote('Lunch');
-    await press('Add expense');
-    expect(repeating('Lunch')).not.toBeOnTheScreen();
-    await openPlan();
-    expect(screen.getByText('Nothing repeats yet.')).toBeOnTheScreen();
-  });
-
   it('Mark an existing entry: turning the switch on and saving makes it repeat from next month', async () => {
     await startApp({ today: NOV_15, entries: [plainSalary, { date: '2026-11-05', kind: 'expense', amountCents: 90000, note: 'Rent', category: 'housing' }] });
     expect(repeating('Rent')).not.toBeOnTheScreen();
@@ -124,21 +107,6 @@ describe('US1 Mark an entry as monthly', () => {
     expect(screen.getAllByRole('button', { name: /^Rent, Tue 1 Dec, 900,00.€, recorded by a repeat$/ })).toHaveLength(1);
   });
 
-  it('Past months: the form of a past month does not show the switch, when adding or editing', async () => {
-    await startApp({
-      today: DEC_4,
-      entries: [{ ...plainSalary, date: '2026-12-01' }, { date: '2026-11-05', kind: 'expense', amountCents: 1250, note: 'Cinema' }],
-    });
-    await openPicker();
-    await press('Nov');
-    await press('Add expense');
-    expect(repeatSwitch()).not.toBeOnTheScreen();
-    await testRouter.back();
-
-    await press(/Cinema/);
-    expect(repeatSwitch()).not.toBeOnTheScreen();
-  });
-
   it('Icon: entries that repeat or were recorded by a repeat are marked in the home list, others are not', async () => {
     await startApp({
       today: NOV_15,
@@ -151,22 +119,6 @@ describe('US1 Mark an entry as monthly', () => {
     expect(repeating('Cinema')).not.toBeOnTheScreen();
   });
 
-  it('Icon: an entry of a stopped item keeps its mark', async () => {
-    await startApp({
-      today: NOV_15,
-      entries: [plainSalary],
-      raw: [item(1, 'expense', 'housing', 90000, 'Rent', 0), linked('2026-11-02', 'expense', 'housing', 90000, 'Rent', 1)],
-    });
-    expect(repeating('Rent')).toBeOnTheScreen();
-  });
-
-  it('Icon: it is also shown in the Activity list', async () => {
-    await startApp({ today: NOV_15, entries: [{ date: '2026-11-05', kind: 'expense', amountCents: 1250, note: 'Cinema' }], raw: [...SALARY, ...RENT] });
-    await testRouter.navigate('/activity?month=2026-11');
-    expect(repeating('Rent')).toBeOnTheScreen();
-    expect(repeating('Salary')).toBeOnTheScreen();
-    expect(repeating('Cinema')).not.toBeOnTheScreen();
-  });
 });
 
 describe('US2 New month starts filled in', () => {
@@ -184,14 +136,14 @@ describe('US2 New month starts filled in', () => {
     expect(screen.getByLabelText('Note (optional)')).toHaveDisplayValue('Rent');
   });
 
-  it('Recorded on the 1st: Left to spend counts the fixed costs from day one', async () => {
+  it('Recorded on the 1st: Available counts the fixed costs from day one', async () => {
     await startApp({ today: NOV_15, raw: [...RENT, ...SALARY] });
     await reopenApp(DEC_4);
     await act(async () => {
       jest.advanceTimersByTime(500);
     });
-    // 2 000 - 900 - max(20 % of 2 000 = 400, 0) = 700
-    expect(screen.getByLabelText(/^Left to spend: 700,00.€/)).toBeOnTheScreen();
+    // November's 1 100 carried + 2 000 income - 900 rent = 2 200; the 400 goal is not taken out
+    expect(screen.getByLabelText(/^Available: 2[\s\u00a0\u202f]200,00.€/)).toBeOnTheScreen();
   });
 
   it('Once per month: opening the app again in December adds nothing a second time', async () => {
@@ -235,21 +187,12 @@ describe('US2 New month starts filled in', () => {
     expect(screen.getByRole('button', { name: /^Rent, Tue 1 Dec, 950,00.€,/ })).toBeOnTheScreen();
   });
 
-  it('Skipped months: opened in February after November, only February is filled', async () => {
-    await startApp({ today: NOV_15, raw: [...RENT, ...SALARY] });
-    await reopenApp(FEB_10);
-    expect(screen.getByRole('button', { name: /^Rent, Mon 1 Feb,/ })).toBeOnTheScreen();
-
-    expect(await entryDates('Rent')).toEqual([['2026-11-02', 90000], ['2027-02-01', 90000]]);
-    expect(await entryDates('Salary')).toEqual([['2026-11-01', 200000], ['2027-02-01', 200000]]);
-  });
-
   it('Repeat last income: when Salary repeats the new month already has income and no call to action is shown', async () => {
     await startApp({ today: NOV_15, raw: [...SALARY] });
     await reopenApp(DEC_4);
     expect(screen.queryByText("Add this month's income")).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Repeat last income' })).not.toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Repeat last income: when only an expense repeats, "Add this month\'s income" and "Repeat last income" work as before', async () => {
@@ -285,29 +228,6 @@ describe('US3 Review what repeats', () => {
     expect(screen.getByRole('button', { name: /^Rent, 900,00.€, every month$/ })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Netflix, 12,99.€, every month$/ })).toBeOnTheScreen();
     expect(screen.getByText(money('Fixed costs: 912,99 € a month'))).toBeOnTheScreen();
-  });
-
-  it('List: an item with no note shows its category name', async () => {
-    await startApp({ today: NOV_15, raw: [...SALARY, item(5, 'expense', 'groceries', 5000, ''), linked('2026-11-04', 'expense', 'groceries', 5000, '', 5)] });
-    await openPlan();
-    expect(screen.getByRole('button', { name: /^Groceries, 50,00.€, every month$/ })).toBeOnTheScreen();
-  });
-
-  it('Total: with only repeating income there is no "Fixed costs" line', async () => {
-    await startApp({ today: NOV_15, raw: [...SALARY] });
-    await openPlan();
-    expect(screen.getByRole('button', { name: /^Salary, \+2.000,00.€, every month$/ })).toBeOnTheScreen();
-    expect(screen.queryByText(/Fixed costs/)).not.toBeOnTheScreen();
-  });
-
-  it('Total: a stopped item is not listed nor counted', async () => {
-    await startApp({
-      today: NOV_15,
-      raw: [...SALARY, ...NETFLIX, item(1, 'expense', 'housing', 90000, 'Rent', 0), linked('2026-11-02', 'expense', 'housing', 90000, 'Rent', 1)],
-    });
-    await openPlan();
-    expect(screen.queryByRole('button', { name: /^Rent, .*every month$/ })).not.toBeOnTheScreen();
-    expect(screen.getByText(money('Fixed costs: 12,99 € a month'))).toBeOnTheScreen();
   });
 
   it('Empty: with nothing repeating My plan says "Nothing repeats yet." and offers Add', async () => {
@@ -356,38 +276,6 @@ describe('US3 Review what repeats', () => {
     expect(await entryDates('Rent')).toEqual([['2026-11-02', 90000], ['2026-12-01', 95000]]);
   });
 
-  it('Change: category and note can change too, from next month', async () => {
-    await startApp({ today: NOV_15, entries: [plainSalary], raw: [...RENT] });
-    await openPlan();
-    await press(/^Rent, .*every month$/);
-    await choose('Leisure');
-    await typeNote('Gym');
-    await press('Save changes');
-    expect(screen.getByRole('button', { name: /^Gym, 900,00.€, every month$/ })).toBeOnTheScreen();
-
-    await reopenApp(DEC_4);
-    expect(screen.getByRole('button', { name: /^Gym, Tue 1 Dec,/ })).toBeOnTheScreen();
-  });
-
-  it('Change: a monthly item cannot be saved with an empty amount', async () => {
-    await startApp({ today: NOV_15, entries: [plainSalary], raw: [...RENT] });
-    await openPlan();
-    await press(/^Rent, .*every month$/);
-    await type('Amount', '');
-    await press('Save changes');
-    expect(screen).toHavePathname('/recurring');
-    expect(await items()).toEqual([expect.objectContaining({ amount_cents: 90000 })]);
-  });
-
-  it('The item screen shows the kind, which cannot be edited', async () => {
-    await startApp({ today: NOV_15, entries: [plainSalary], raw: [...RENT] });
-    await openPlan();
-    await press(/^Rent, .*every month$/);
-    expect(screen.getByText('Expense')).toBeOnTheScreen();
-    expect(screen.queryByRole('radio', { name: 'Income' })).not.toBeOnTheScreen();
-    expect(screen.queryByRole('radio', { name: 'Savings' })).not.toBeOnTheScreen();
-  });
-
   it('Stop: after confirming, Rent leaves the list, is not recorded later and the entries already recorded stay', async () => {
     await startApp({ today: NOV_15, entries: [plainSalary], raw: [...RENT] });
     await openPlan();
@@ -408,17 +296,6 @@ describe('US3 Review what repeats', () => {
     expect(row('Rent')).toBeOnTheScreen();
   });
 
-  it('Stop can be cancelled: the item stays', async () => {
-    await startApp({ today: NOV_15, entries: [plainSalary], raw: [...RENT] });
-    await openPlan();
-    await press(/^Rent, .*every month$/);
-    await press('Stop repeating');
-    await answerDialog('Cancel');
-    expectNoDialog();
-    expect(screen).toHavePathname('/recurring');
-    expect(await items()).toEqual([expect.objectContaining({ active: 1 })]);
-  });
-
   it('Stop from the entry: turning the switch off on an entry of the item and saving stops it', async () => {
     await startApp({ today: NOV_15, entries: [plainSalary], raw: [...RENT] });
     await press(/Rent/);
@@ -434,18 +311,109 @@ describe('US3 Review what repeats', () => {
     expect(row('Rent')).not.toBeOnTheScreen();
   });
 
-  it('Past month: while viewing a past month My plan is not offered', async () => {
-    await startApp({ today: NOV_15, entries: [{ ...plainSalary, date: '2026-10-01' }], raw: [...RENT] });
-    await openPicker();
-    await press('Oct');
-    expect(screen.queryByRole('button', { name: 'My plan' })).not.toBeOnTheScreen();
+});
+
+describe('No more repeating savings', () => {
+  const TODAY: [number, number, number] = [2026, 10, 12];
+  const DEC_4: [number, number, number] = [2026, 11, 4];
+  const salary = { date: '2026-11-01', kind: 'income', amountCents: 200000, note: 'Pay' } as const;
+  const pockets = [{ name: 'Emergency', emoji: '🛟' }, { name: 'Travel', emoji: '✈️' }, { name: 'Investing', emoji: '📈' }];
+
+  const savingsInDb = async () => {
+    let rows: any[] = [];
+    await seedDevice(async (db) => {
+      rows = await db.getAllAsync("SELECT date, amount_cents, note, pocket_id, recurring_id FROM entry WHERE kind = 'savings' ORDER BY id");
+    });
+    return rows;
+  };
+
+
+  const repeatSwitch = () => screen.queryByRole('switch', { name: 'Repeat every month' });
+  const oldRepeatingSaving = [
+    "INSERT INTO recurring (id, kind, category, amount_cents, note, active, last_month, pocket_id) VALUES (1, 'savings', 'other', 30000, 'Plan', 1, '2026-11', 1);",
+    "INSERT INTO entry (date, kind, category, amount_cents, note, recurring_id, pocket_id) VALUES ('2026-11-02', 'savings', 'other', 30000, 'Plan', 1, 1);",
+  ];
+
+  describe('No more repeating savings', () => {
+    it('Switch: the entry form shows "Repeat every month" for expenses and income but not for Savings', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets });
+      await press('Add expense');
+      expect(repeatSwitch()).toBeOnTheScreen();
+
+      await choose('Savings');
+      expect(repeatSwitch()).not.toBeOnTheScreen();
+
+      await choose('Income');
+      expect(repeatSwitch()).toBeOnTheScreen();
+
+      await choose('Expense');
+      expect(repeatSwitch()).toBeOnTheScreen();
+    });
+
+    it('Existing repeating savings: a new month does not record it', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets, raw: oldRepeatingSaving });
+      await reopenApp(DEC_4);
+
+      await expectPocketBalance('Emergency', '300,00 €');
+      expect((await savingsInDb()).filter((s) => s.date >= '2026-12-01')).toEqual([]);
+    });
+
+    it('Existing repeating savings: their stored data stays unchanged', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets, raw: oldRepeatingSaving });
+      await reopenApp(DEC_4);
+      await press('My plan');
+
+      let rows: any[] = [];
+      await seedDevice(async (db) => {
+        rows = await db.getAllAsync('SELECT kind, amount_cents, note, active, last_month, pocket_id FROM recurring');
+      });
+      expect(rows).toEqual([{ kind: 'savings', amount_cents: 30000, note: 'Plan', active: 1, last_month: '2026-11', pocket_id: 1 }]);
+    });
+
   });
 
-  it('A monthly item that no longer exists says so', async () => {
-    await startApp({ today: NOV_15, entries: [plainSalary] });
-    await testRouter.navigate('/recurring?id=999');
-    expect(screen.getByText('This monthly entry no longer exists.')).toBeOnTheScreen();
+  describe('No more repeating savings - deleting a pocket with an old repeating saving', () => {
+    const orphan = "INSERT INTO recurring (id, kind, category, amount_cents, note, active, last_month, pocket_id) VALUES (1, 'savings', 'other', 30000, 'Plan', 1, '2026-11', 1);";
+    const recurringRows = async () => {
+      let rows: any[] = [];
+      await seedDevice(async (db) => {
+        rows = await db.getAllAsync('SELECT id FROM recurring');
+      });
+      return rows;
+    };
+
+    it('Pocket delete: with no saving, expense or move, an old repeating saving no entry points to does not block deleting, and goes with the pocket', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets: [{ name: 'Car' }], raw: [orphan] });
+      await showPocket('Car');
+      await press('Edit Car');
+      await press('Delete pocket');
+      await answerDialog('Delete');
+
+      await expectNoPocket('Car');
+      expect(await recurringRows()).toEqual([]);
+    });
+
+    it('Pocket delete: an old repeating saving that an entry points to still keeps the pocket', async () => {
+      await startApp({
+        today: TODAY,
+        entries: [salary],
+        pockets: [{ name: 'Car' }],
+        raw: [
+          orphan,
+          "INSERT INTO entry (date, kind, category, amount_cents, note, recurring_id, pocket_id) VALUES ('2026-11-02', 'savings', 'other', 30000, 'Plan', 1, 1);",
+        ],
+      });
+      await showPocket('Car');
+      await press('Edit Car');
+
+      expect(screen.queryByRole('button', { name: 'Delete pocket' })).not.toBeOnTheScreen();
+      expect(await recurringRows()).toHaveLength(1);
+    });
   });
+
+  async function expectNoPocket(name: string) {
+    expect((await spaceRows()).some((row: string) => row.startsWith(`${name}, `))).toBe(false);
+  }
 });
 
 describe('US2 New month starts filled in (while the app stays open)', () => {

@@ -84,8 +84,8 @@ export function partialText(text: string): RegExp {
   return new RegExp(escaped);
 }
 
-/** The wide Savings block of home's Overview (030): it is a button named "Split savings" while something is left to split. */
-export const savingsBlock = () => within(screen.getByLabelText(/^(Split savings|Savings)$/));
+/** The wide Savings block of home's Overview (034): goal progress; a button that filters the list to savings (001 FR-009). */
+export const savingsBlock = () => within(screen.getByLabelText(/^Savings$/));
 /** Matches the block's "<saved> of <goal>" text by its saved part, e.g. savedPart('150 €'). */
 export const savedPart = (saved: string) => new RegExp(`^${partialText(saved).source}\\sof\\s`);
 
@@ -98,15 +98,15 @@ export async function typeNote(text: string) {
 export const choose = (name: string) => fireEvent.press(screen.getByRole('radio', { name }));
 
 /**
- * Checks the amount shown on the "Left to spend" card, e.g. "700,00 €" or "-100,00 €", once the
+ * Checks the amount shown on the "Available" card, e.g. "700,00 €" or "-100,00 €", once the
  * figure has finished running (it counts to its new value in under half a second).
  */
-export async function expectLeftToSpend(amount: string) {
+export async function expectAvailable(amount: string) {
   await act(async () => {
     jest.advanceTimersByTime(500);
   });
   const escaped = amount.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s\\u00a0\\u202f]');
-  expect(screen.getByLabelText(new RegExp(`^Left to spend: ${escaped}`))).toBeOnTheScreen();
+  expect(screen.getByLabelText(new RegExp(`^Available[:,] ${escaped}`))).toBeOnTheScreen();
 }
 
 /**

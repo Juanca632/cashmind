@@ -132,13 +132,13 @@ describe('Recognise each pocket: emoji and colour (027 Story 3, FR-004)', () => 
     expect(POCKET_EMOJI_MAX).toBe(8);
   });
 
-  it('every colour of the palette is valid and any other is refused with "Pick a colour."', () => {
+  it('every colour of the palette is valid and any other is refused with "Pick a color."', () => {
     for (const color of ['blue', 'indigo', 'purple', 'pink', 'orange', 'amber', 'green', 'slate'] as const) {
       expect(validatePocket({ ...base, emoji: '', color })).toEqual([]);
       expect(isPocketColor(color)).toBe(true);
     }
     expect(validatePocket({ ...base, emoji: '', color: 'red' as never })).toEqual(['pocket-color']);
-    expect(pocketErrorMessage('pocket-color')).toBe('Pick a colour.');
+    expect(pocketErrorMessage('pocket-color')).toBe('Pick a color.');
     expect(isPocketColor('red')).toBe(false);
     expect(isPocketColor('')).toBe(false);
     expect(isPocketColor(undefined)).toBe(false);

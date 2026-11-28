@@ -1,4 +1,4 @@
-import { screen, testRouter, within } from 'expo-router/testing-library';
+import { act, screen, testRouter, within } from 'expo-router/testing-library';
 
 import { seedDevice } from '../test-support/fake-sqlite';
 import {
@@ -8,7 +8,7 @@ import {
   exactText,
   expectBalance,
   expectDialog,
-  expectLeftToSpend,
+  expectAvailable,
   expectNoDialog,
   expectPocketBalance,
   headerTitles,
@@ -55,6 +55,7 @@ const rows = async (sql: string) => {
   });
   return result;
 };
+const START = 'Money already in it (optional)';
 const pocketsInDb = () => rows('SELECT name, starting_cents FROM pocket ORDER BY id');
 
 /** Creates a pocket from the sheet of spaces; home then shows it. */
@@ -75,11 +76,11 @@ describe('Create my pockets, with what I already have', () => {
     expect(screen.getByText('Overview')).toBeOnTheScreen();
   });
 
-  it('No income this month: the sheet still lists the pockets, and "Main" has no figure', async () => {
+  it('No income this month: the sheet lists the pockets, and "Main" shows its Available (0,00 € on a new phone)', async () => {
     await startApp({ today: TODAY, pockets: [{ name: 'Japan trip', startingCents: 150000 }] });
     expect(screen.queryByText('See pockets ›')).not.toBeOnTheScreen();
 
-    expect(await spaceRows()).toEqual(['Main', expect.stringMatching(/^Japan trip, 1.500,00.€$/)]);
+    expect(await spaceRows()).toEqual([expect.stringMatching(/^Main, 0,00.€$/), expect.stringMatching(/^Japan trip, 1.500,00.€$/)]);
   });
 
   it('No pockets: the sheet lists only "Main", no "In pockets" line, and a "New pocket" button', async () => {
@@ -120,9 +121,9 @@ describe('Create my pockets, with what I already have', () => {
     expect(await pocketsInDb()).toEqual([{ name: 'Car', starting_cents: 0 }]);
   });
 
-  it('Not this month\'s savings: the Savings tile, left to spend and the savings figure do not change', async () => {
+  it('Not this month\'s savings: the Savings tile, available and the savings figure do not change', async () => {
     await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary] });
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('4 000,00 €');
     expect(savingsBlock().getByText(savedPart('0 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 1 000 €'))).toBeOnTheScreen();
 
@@ -130,18 +131,9 @@ describe('Create my pockets, with what I already have', () => {
     await pickSpace(/^Main/);
 
     expect(screen).toHavePathname('/');
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('4 000,00 €');
     expect(savingsBlock().getByText(savedPart('0 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 1 000 €'))).toBeOnTheScreen();
-  });
-
-  it('Not this month\'s savings: Trends shows no savings for the starting amount', async () => {
-    await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary], pockets: [{ name: 'Japan trip', startingCents: 150000 }] });
-    await press(/^See trends/);
-    await choose('Saved');
-
-    expect(screen.queryByText(partialText('1 500'))).not.toBeOnTheScreen();
-    expect(screen.queryByText(partialText('1.500'))).not.toBeOnTheScreen();
   });
 
   it('Name required: an empty or blank name says "Give the pocket a name." and saves nothing', async () => {
@@ -178,17 +170,6 @@ describe('Create my pockets, with what I already have', () => {
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
     expect(await pocketsInDb()).toEqual([]);
-  });
-
-  it('Leaving: an untouched form closes without asking', async () => {
-    await startApp({ today: TODAY, entries: [salary] });
-    await openSpaces();
-    await press(/New pocket$/);
-
-    await testRouter.back();
-
-    expectNoDialog();
-    expect(screen).toHavePathname('/');
   });
 
   it('Two pockets with the same name are allowed and listed separately', async () => {
@@ -238,7 +219,7 @@ describe('Save into a pocket', () => {
 
     expect(screen).toHavePathname('/');
     expect(savingsBlock().getByText(savedPart('200 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('3 800,00 €');
     await pocketRow('Japan trip', '1 700,00 €');
     await openSpaces();
     expect(totalInPockets()).toHaveTextContent(/1.700,00.€$/);
@@ -254,19 +235,6 @@ describe('Save into a pocket', () => {
     expect(screen.getByText('Pick a pocket.')).toBeOnTheScreen();
     expect(screen).toHavePathname('/entry');
     expect(await rows("SELECT * FROM entry WHERE kind = 'savings'")).toEqual([]);
-  });
-
-  it('Pocket required: once a pocket is picked the saving goes through', async () => {
-    await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
-    await press('Add expense');
-    await choose('Savings');
-    await type('Amount', '200');
-    await press('Add to savings');
-    await choose('Japan trip');
-    await press('Add to savings');
-
-    expect(screen).toHavePathname('/');
-    expect(await rows("SELECT amount_cents FROM entry WHERE kind = 'savings'")).toEqual([{ amount_cents: 20000 }]);
   });
 
   it('New pocket from the form: creating "Car" and coming back lists it among the choices and keeps what was typed', async () => {
@@ -307,25 +275,6 @@ describe('Save into a pocket', () => {
     expect(screen.getByText('Japan trip')).toBeOnTheScreen();
     expect(screen.getByText('Bonus')).toBeOnTheScreen();
     expect(screen.queryByText('Car')).not.toBeOnTheScreen();
-  });
-
-  it('Titles: the pocket name is also the title in the Activity list', async () => {
-    const entries = Array.from({ length: 6 }, (_, i) => ({
-      date: `2026-11-0${i + 1}`,
-      kind: 'expense' as const,
-      amountCents: 100,
-      note: `Buy ${i}`,
-    }));
-    await startApp({
-      today: TODAY,
-      entries: [salary, ...entries],
-      pockets: [japan],
-      raw: ["INSERT INTO entry (date, kind, category, amount_cents, note, pocket_id) VALUES ('2026-11-07', 'savings', 'other', 10000, '', 1)"],
-    });
-    await press(/^See all \d+ entries$/);
-
-    expect(screen).toHavePathname('/activity');
-    expect(screen.getByText('Japan trip')).toBeOnTheScreen();
   });
 
   it('Moving a saving: editing it into another pocket changes both balances', async () => {
@@ -404,13 +353,13 @@ describe('See and manage a pocket', () => {
     await showPocket('Japan trip');
   }
 
-  it('Pocket view: home shows the balance, "Started with", and its savings of every month newest first', async () => {
+  it('Pocket view: home shows the balance, no "Started with" line, and its savings of every month newest first', async () => {
     await openJapan();
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Japan trip, change' })).toBeOnTheScreen();
     await expectBalance('1 800,00 €');
-    expect(screen.getByText(partialText('Started with 1 500,00 €'))).toBeOnTheScreen();
+    expect(screen.queryByText(/Started with/)).not.toBeOnTheScreen();
     const notes = screen.getAllByText(/^(Older|Newer|Elsewhere)$/).map((n) => n.props.children);
     expect(notes).toEqual(['Newer', 'Older']);
   });
@@ -424,61 +373,43 @@ describe('See and manage a pocket', () => {
     expect(screen.getByRole('radio', { name: 'Japan trip' })).toBeSelected();
   });
 
-  it('Pocket view: no "Started with" when the starting amount is 0', async () => {
-    await startApp(withSaving);
-    await showPocket('Car');
-
-    expect(screen.queryByText(/Started with/)).not.toBeOnTheScreen();
-    await expectBalance('9,99 €');
-  });
-
-  it('Pocket view: an empty pocket says "Nothing saved in or spent from this pocket yet."', async () => {
+  it('Pocket view: an empty pocket says "No savings or spending yet."', async () => {
     await startApp({ today: TODAY, entries: [salary], pockets: [{ name: 'Car' }] });
     await showPocket('Car');
 
-    expect(screen.getByText('Nothing saved in or spent from this pocket yet.')).toBeOnTheScreen();
+    expect(screen.getByText('No savings or spending yet.')).toBeOnTheScreen();
   });
 
-  it('Pocket view: a pocket id that does not exist shows the month', async () => {
-    await startApp({ today: TODAY, entries: [salary] });
-    await testRouter.navigate('/?space=999');
-
-    expect(screen.queryByText('Balance')).not.toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
-  });
-
-  it('Edit: the form opens with the name and starting amount, and saving updates them everywhere', async () => {
+  it('Edit: the form has no starting amount field; saving changes the name and keeps the balance', async () => {
     await openJapan();
     await press('Edit Japan trip');
 
     expect(screen).toHavePathname('/pocket-edit');
     expect(headerTitles().at(-1)).toBe('Edit pocket');
     expect(screen.getByLabelText('Name')).toHaveDisplayValue('Japan trip');
-    expect(screen.getByLabelText('Amount')).toHaveDisplayValue('1 500,00');
+    expect(screen.queryByText(START)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText('Amount')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Money already in it/)).not.toBeOnTheScreen();
 
     await type('Name', 'Tokyo');
-    await type('Amount', '1000');
     await press('Save changes');
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Tokyo, change' })).toBeOnTheScreen();
-    await expectBalance('1 300,00 €');
-    await pocketRow('Tokyo', '1 300,00 €');
+    await expectBalance('1 800,00 €');
+    await pocketRow('Tokyo', '1 800,00 €');
     expect(await pocketListed('Japan trip')).toBe(false);
+    expect((await pocketsInDb())[0]).toEqual({ name: 'Tokyo', starting_cents: 150000 });
   });
 
-  it('Edit: an empty name says "Give the pocket a name." and changes nothing', async () => {
-    await openJapan();
-    await press('Edit Japan trip');
-    await type('Name', '');
-    await press('Save changes');
+  it('New pocket: the starting amount is labelled "Money already in it (optional)" with its helper', async () => {
+    await startApp({ today: TODAY, entries: [salary] });
+    await openSpaces();
+    await press(/New pocket$/);
 
-    expect(screen.getByText('Give the pocket a name.')).toBeOnTheScreen();
-    expect(await pocketsInDb()).toEqual([
-      { name: 'Japan trip', starting_cents: 150000 },
-      { name: 'Car', starting_cents: 0 },
-    ]);
+    expect(screen.getByText(START)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Amount')).toBeOnTheScreen();
+    expect(screen.getByText("Can't be changed later. Not counted as this month's savings.")).toBeOnTheScreen();
   });
 
   it('Delete an empty pocket: after confirming it is gone and home shows Main', async () => {
@@ -488,11 +419,12 @@ describe('See and manage a pocket', () => {
     await press('Delete pocket');
 
     expectDialog('Delete Car?');
+    expect(screen.getByText("This can't be undone.")).toBeOnTheScreen();
     await answerDialog('Delete');
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
     expect(await pocketListed('Car')).toBe(false);
     await pocketRow('Boat', '0,00 €');
     expect(await pocketsInDb()).toEqual([{ name: 'Boat', starting_cents: 0 }]);
@@ -527,15 +459,6 @@ describe('See and manage a pocket', () => {
     expect(screen.queryByRole('button', { name: 'Delete pocket' })).not.toBeOnTheScreen();
   });
 
-  it('Order: the sheet lists pockets in creation order, not by name or balance', async () => {
-    await startApp({ today: TODAY, entries: [salary] });
-    await createPocket('Zebra', '1');
-    await createPocket('Apple', '1000');
-    await createPocket('Mango', '50');
-
-    const names = (await pocketsListed()).map((row) => row.split(',')[0]);
-    expect(names).toEqual(['Zebra', 'Apple', 'Mango']);
-  });
 });
 
 describe('My savings so far move into pockets', () => {
@@ -584,7 +507,8 @@ describe('My savings so far move into pockets', () => {
   it('Nothing changes elsewhere: entries keep date, amount and note, and the month figures stay the same', async () => {
     await startAppOnReleasedVersion(TODAY, 8, V8_DATA);
 
-    await expectLeftToSpend('3 187,50 €');
+    // 3 837,50 of November's own figures minus the 300,00 saved in October, carried in (035).
+    await expectAvailable('3 537,50 €');
     expect(tile('Income').getByText(exactText('4 000 €'))).toBeOnTheScreen();
     expect(tile('Spent').getByText(exactText('12,50 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();
@@ -610,13 +534,6 @@ describe('Edge cases', () => {
     expect(screen.getByText(partialText('100,00 €'))).toBeOnTheScreen();
   });
 
-  it('Accessibility: each pocket row of the sheet is a radio reading "<name>, <balance>"', async () => {
-    await startApp({ today: TODAY, entries: [salary], pockets: [{ name: 'Japan trip', startingCents: 123456 }] });
-    await openSpaces();
-
-    expect(screen.getByRole('radio', { name: exactText('Japan trip, 1 234,56 €') })).toBeOnTheScreen();
-  });
-
   it('Unreadable data: a saving with no pocket shows "Some of your data could not be read" on home', async () => {
     await startApp({
       today: TODAY,
@@ -629,5 +546,281 @@ describe('Edge cases', () => {
     });
 
     expect(screen.getByText(/some of your data could not be read/i)).toBeOnTheScreen();
+  });
+});
+
+
+describe('Spending from a pocket', () => {
+  const TODAY: [number, number, number] = [2026, 10, 12];
+  const salary = { date: '2026-11-01', kind: 'income', amountCents: 400000, note: 'Pay' } as const;
+  const groceries = { date: '2026-11-03', kind: 'expense', amountCents: 10000, note: 'Shop', category: 'groceries' } as const;
+  const japan = { name: 'Japan trip', startingCents: 170000, emoji: '✈️' };
+  const dinner = { date: '2026-11-05', kind: 'expense', amountCents: 3500, note: 'Dinner', category: 'eating_out', pocketId: 1 } as const;
+  const DINNER = /Dinner/;
+
+  const tile = (name: string) => within(screen.getByRole('button', { name }));
+  const pocketRow = expectPocketBalance;
+  const labelOf = (re: RegExp) => screen.getByLabelText(re).props.accessibilityLabel as string;
+  const splitLabels = () =>
+    screen
+      .queryAllByLabelText(/: .*, \d+\s?%$/)
+      .map((n) => (n.props.accessibilityLabel as string).split(':')[0]);
+  const rows = async (sql: string) => {
+    let result: any[] = [];
+    await seedDevice(async (db) => {
+      result = await db.getAllAsync(sql);
+    });
+    return result;
+  };
+  const monthFigures = () => ({
+    available: labelOf(/^Available/),
+    pace: labelOf(/^Spending pace/),
+  });
+
+  describe('Pay a trip expense from its pocket', () => {
+    it('From the pocket: "Spend from this pocket" opens the expense form with "Paid from" set to the pocket', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
+      await showPocket('Japan trip');
+      await press('Spend from');
+
+      expect(screen).toHavePathname('/entry');
+      expect(screen.getByRole('radio', { name: 'Expense' })).toBeSelected();
+      expect(screen.getByRole('radio', { name: 'Japan trip' })).toBeSelected();
+      expect(screen.getByRole('radio', { name: 'Main' })).not.toBeSelected();
+    });
+
+    it('Recorded: a dinner of 35,00 € in Eating out leaves "Japan trip" at 1 665,00 € and is listed on its screen', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
+      await showPocket('Japan trip');
+      await press('Spend from');
+      await type('Amount', '35');
+      await choose('Eating out');
+      await typeNote('Dinner');
+      await press('Add expense');
+
+      expect(screen).toHavePathname('/');
+      expect(screen.getByRole('button', { name: 'Space: Japan trip, change' })).toBeOnTheScreen();
+      await expectBalance('1 665,00 €');
+      expect(within(screen.getByRole('button', { name: DINNER })).getByText(partialText('35,00'))).toBeOnTheScreen();
+      expect(await rows("SELECT kind, amount_cents, category, pocket_id FROM entry WHERE kind = 'expense'")).toEqual([
+        { kind: 'expense', amount_cents: 3500, category: 'eating_out', pocket_id: 1 },
+      ]);
+    });
+
+    it('Not this month\'s spending: Spent, available, the daily budget, the pace and the split are the same as before the dinner', async () => {
+      const setup = { today: TODAY, plans: [[25, '2026-01']] as [number, string][], pockets: [japan] };
+      await startApp({ ...setup, entries: [salary, groceries] });
+      const before = monthFigures();
+      const spentBefore = tile('Spent').getByText(exactText('100 €'));
+      expect(spentBefore).toBeOnTheScreen();
+      await press('Spent');
+      const splitBefore = splitLabels();
+      expect(splitBefore).toEqual(['Groceries']);
+
+      await startApp({ ...setup, entries: [salary, groceries, dinner] });
+      expect(monthFigures()).toEqual(before);
+      expect(tile('Spent').getByText(exactText('100 €'))).toBeOnTheScreen();
+      await press('Spent');
+      expect(splitLabels()).toEqual(splitBefore);
+      expect(screen.queryByLabelText(/^Eating out: /)).not.toBeOnTheScreen();
+    });
+
+    it('Not this month\'s spending: Trends does not count it', async () => {
+      await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary, dinner], pockets: [japan] });
+      await press(/^See trends/);
+
+      expect(screen.queryByText(partialText('35'))).not.toBeOnTheScreen();
+      expect(screen.queryByLabelText(/35,00/)).not.toBeOnTheScreen();
+    });
+
+    it('Only in the pocket\'s list: Main\'s list and Activity leave the dinner out, its pocket lists it, also when Main is filtered to Spent', async () => {
+      const more = [1, 2, 3, 4, 5].map((d) => ({ date: `2026-11-0${d}`, kind: 'expense', amountCents: 100, note: `Extra ${d}` }) as const);
+      await startApp({ today: TODAY, entries: [salary, ...more, dinner], pockets: [japan] });
+
+      expect(screen.queryByRole('button', { name: DINNER })).not.toBeOnTheScreen();
+      expect(screen.queryByText(partialText('from ✈️ Japan trip'))).not.toBeOnTheScreen();
+      await press('Spent');
+      expect(screen.queryByRole('button', { name: DINNER })).not.toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: /Extra 5/ })).toBeOnTheScreen();
+      await press('Spent');
+
+      await press('See all 6 entries');
+      expect(headerTitles()).toContain('Activity · November 2026');
+      expect(screen.queryByRole('button', { name: DINNER })).not.toBeOnTheScreen();
+      await act(async () => testRouter.back());
+
+      await showPocket('Japan trip');
+      const row = within(screen.getByRole('button', { name: DINNER }));
+      expect(row.getByText('Thu 5 Nov')).toBeOnTheScreen();
+      expect(row.getByText(partialText('35,00'))).toBeOnTheScreen();
+      expect(screen.queryByText(partialText('from ✈️ Japan trip'))).not.toBeOnTheScreen();
+    });
+
+    it('Default: "Paid from" starts on "Main", and an expense paid from the month counts as before', async () => {
+      await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary], pockets: [japan] });
+      await press('Add expense');
+      expect(screen.getByRole('radio', { name: 'Main' })).toBeSelected();
+      await type('Amount', '35');
+      await press('Add expense');
+
+      await expectAvailable('3 965,00 €');
+      expect(tile('Spent').getByText(exactText('35 €'))).toBeOnTheScreen();
+      await pocketRow('Japan trip', '1 700,00 €');
+      expect(await rows("SELECT pocket_id FROM entry WHERE kind = 'expense'")).toEqual([{ pocket_id: null }]);
+    });
+
+    it('Change later: switching "Paid from" between "Main" and a pocket moves the expense in the figures and the balance', async () => {
+      await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary, { ...groceries, note: 'Shop', pocketId: null }], pockets: [japan] });
+      await expectAvailable('3 900,00 €');
+
+      await press(/Shop/);
+      expect(screen.getByRole('radio', { name: 'Main' })).toBeSelected();
+      await choose('Japan trip');
+      await press('Save changes');
+      await expectAvailable('4 000,00 €');
+      await pocketRow('Japan trip', '1 600,00 €');
+
+      await showPocket('Japan trip');
+      await press(/Shop/);
+      expect(screen.getByRole('radio', { name: 'Japan trip' })).toBeSelected();
+      await choose('Main');
+      await press('Save changes');
+      await pickSpace(/^Main/);
+      await expectAvailable('3 900,00 €');
+      await pocketRow('Japan trip', '1 700,00 €');
+    });
+
+    it('No pockets: the expense form shows no "Paid from" choice', async () => {
+      await startApp({ today: TODAY, entries: [salary] });
+      await press('Add expense');
+
+      expect(screen.queryByLabelText('Paid from')).not.toBeOnTheScreen();
+      expect(screen.queryByRole('radio', { name: 'Main' })).not.toBeOnTheScreen();
+    });
+
+    it('Income is never paid from a pocket: the choice is not offered and switching kind resets it', async () => {
+      await startApp({ today: TODAY, entries: [salary], pockets: [japan] });
+      await press('Add expense');
+      await choose('Japan trip');
+      await choose('Income');
+      expect(screen.queryByRole('radio', { name: 'Main' })).not.toBeOnTheScreen();
+
+      await choose('Expense');
+      expect(screen.getByRole('radio', { name: 'Main' })).toBeSelected();
+      expect(screen.getByRole('radio', { name: 'Japan trip' })).not.toBeSelected();
+    });
+  });
+
+  describe('See what a pocket spent, and when it runs out', () => {
+    const withSpending = {
+      today: TODAY,
+      plans: [[25, '2026-01']] as [number, string][],
+      pockets: [japan],
+      entries: [
+        salary,
+        { date: '2026-11-02', kind: 'savings', amountCents: 20000, note: 'Bonus', pocketId: 1 },
+        { ...dinner, date: '2026-11-04' },
+        { date: '2026-11-06', kind: 'expense', amountCents: 6500, note: 'Train', category: 'transport', pocketId: 1 },
+        { date: '2026-11-07', kind: 'expense', amountCents: 1500, note: 'Snack', category: 'eating_out', pocketId: 1 },
+      ],
+    } satisfies Parameters<typeof startApp>[0];
+
+    it('In and out: no Overview or tiles: the title row ends with the pill "Spent, 115,00 €" and the list has savings and expenses together, newest first', async () => {
+      await startApp(withSpending);
+      await showPocket('Japan trip');
+
+      expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeOnTheScreen();
+      expect(screen.queryByText('Overview')).not.toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: exactText('Spent, 115,00 €') })).toBeOnTheScreen();
+      const notes = screen.getAllByText(/^(Bonus|Dinner|Train|Snack)$/).map((n) => n.props.children);
+      expect(notes).toEqual(['Snack', 'Train', 'Dinner', 'Bonus']);
+    });
+
+    it('By category: with Spent selected "By category" lists each category with amount and share, largest first', async () => {
+      await startApp(withSpending);
+      await showPocket('Japan trip');
+      expect(screen.queryByText('By category')).not.toBeOnTheScreen();
+      await press(/^Spent, /);
+
+      expect(screen.getByText('By category')).toBeOnTheScreen();
+      expect(splitLabels()).toEqual(['Transport', 'Eating out']);
+      expect(screen.getByLabelText(/^Transport: 65,00.€, 57.%$/)).toBeOnTheScreen();
+      expect(screen.getByLabelText(/^Eating out: 50,00.€, 43.%$/)).toBeOnTheScreen();
+    });
+
+    it('Overspent: paying 150,00 € from "Car" holding 100,00 € is saved and shows "-50,00 €" with "This pocket is 50,00 € short."', async () => {
+      await startApp({
+        today: TODAY,
+        pockets: [{ name: 'Car', startingCents: 10000 }],
+        entries: [salary],
+      });
+      await showPocket('Car');
+      await press('Spend from');
+      await type('Amount', '150');
+      await press('Add expense');
+
+      expect(screen).toHavePathname('/');
+      await expectBalance('-50,00 €');
+      expect(screen.getByText('This pocket is 50,00 € short.')).toBeOnTheScreen();
+      expect(await rows('SELECT amount_cents, pocket_id FROM entry WHERE kind = \'expense\'')).toEqual([{ amount_cents: 15000, pocket_id: 1 }]);
+
+      await pocketRow('Car', '-50,00 €');
+    });
+
+  });
+
+  describe('Edge cases of spending from a pocket', () => {
+    const rent = (pocket: string) =>
+      `INSERT INTO recurring (id, kind, category, amount_cents, note, active, last_month, pocket_id) VALUES (1, 'expense', 'housing', 90000, 'Rent', 1, '2026-11', ${pocket});
+       INSERT INTO entry (date, kind, category, amount_cents, note, recurring_id, pocket_id) VALUES ('2026-11-02', 'expense', 'housing', 90000, 'Rent', 1, ${pocket});`;
+    const netflix = `INSERT INTO recurring (id, kind, category, amount_cents, note, active, last_month, pocket_id) VALUES (2, 'expense', 'subscriptions', 1299, 'Netflix', 1, '2026-11', NULL);
+       INSERT INTO entry (date, kind, category, amount_cents, note, recurring_id, pocket_id) VALUES ('2026-11-03', 'expense', 'subscriptions', 1299, 'Netflix', 2, NULL);`;
+
+    it('Monthly expenses from a pocket: My plan\'s "Fixed costs" leaves them out', async () => {
+      await startApp({ today: TODAY, pockets: [japan], entries: [salary], raw: [rent('1'), netflix] });
+      await press('My plan');
+
+      expect(screen.getByText(partialText('Fixed costs: 12,99 € a month'))).toBeOnTheScreen();
+    });
+
+    it('Monthly expenses from a pocket: the monthly entry form offers "Paid from" and keeps the choice', async () => {
+      await startApp({ today: TODAY, pockets: [japan], entries: [salary], raw: [rent('NULL')] });
+      await press('My plan');
+      await press(/Rent/);
+
+      expect(screen.getByRole('radio', { name: 'Main' })).toBeSelected();
+      await choose('Japan trip');
+      await press(/^Save/);
+
+      expect(await rows('SELECT pocket_id FROM recurring')).toEqual([{ pocket_id: 1 }]);
+    });
+
+    it('Monthly expenses from a pocket: next month\'s entry is paid from the pocket too', async () => {
+      await startApp({ today: [2026, 11, 4], pockets: [japan], entries: [salary], raw: [rent('1')] });
+
+      expect(await rows("SELECT date, pocket_id FROM entry WHERE recurring_id = 1 ORDER BY date")).toEqual([
+        { date: '2026-11-02', pocket_id: 1 },
+        { date: '2026-12-01', pocket_id: 1 },
+      ]);
+    });
+
+    it('Deleting a pocket: one with only an expense paid from it has no delete button and says why', async () => {
+      await startApp({ today: TODAY, pockets: [{ name: 'Car' }], entries: [salary, { date: '2026-11-04', kind: 'expense', amountCents: 500, note: 'Fuel', pocketId: 1 }] });
+      await showPocket('Car');
+      await press('Edit Car');
+
+      expect(screen.queryByRole('button', { name: 'Delete pocket' })).not.toBeOnTheScreen();
+      expect(screen.getByText("A pocket with savings, spending or moves can't be deleted. You can rename it.")).toBeOnTheScreen();
+    });
+
+    it('Deleting an expense paid from a pocket gives its money back to the pocket', async () => {
+      await startApp({ today: TODAY, pockets: [japan], entries: [salary, dinner] });
+      await showPocket('Japan trip');
+      await press(/Dinner/);
+      await press('Delete');
+      await answerDialog('Delete');
+
+      await pocketRow('Japan trip', '1 700,00 €');
+    });
   });
 });

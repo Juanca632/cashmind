@@ -1,5 +1,6 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -105,6 +106,7 @@ function EntryForm({
   suggestions: readonly QuickAddSuggestion[];
 }) {
   const db = useSQLiteContext();
+  const headerHeight = useHeaderHeight();
   const theme = useTheme();
   const money = useMoney();
   const [amountText, setAmountText] = useState(entry ? money.toInput(entry.amountCents) : '');
@@ -126,8 +128,8 @@ function EntryForm({
   const firstDay = `${formMonth}-01`;
   const todayKey = dayKey(today);
   const lastDay = lastDayOfMonth(formMonth) < todayKey ? lastDayOfMonth(formMonth) : todayKey;
-  // Only this month's income and expenses can repeat; past months never change, and savings are
-  // split from home each month (specs/030-split-savings).
+  // Only this month's income and expenses can repeat; past months never change, and savings never
+  // repeat (specs/030-split-savings).
   const canRepeat = formMonth === monthKey(today) && kind !== 'savings';
   // Savings go into a pocket and keep no category of their own; the others never have a pocket.
   const input: EntryInput = {
@@ -175,7 +177,7 @@ function EntryForm({
     if (!entry) return;
     ask({
       title: 'Delete this entry?',
-      message: 'This cannot be undone.',
+      message: "This can't be undone.",
       cancel: 'Cancel',
       confirm: 'Delete',
       onConfirm: () => submit(() => deleteEntry(db, entry.id), 'delete'),
@@ -183,12 +185,14 @@ function EntryForm({
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    // The screen sits under the stack header, so the keyboard offset includes it (Expo keyboard guide).
+    <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ThemedView style={styles.screen}>
         <Stack.Screen options={{ title: entry ? 'Edit entry' : ADD_LABELS[kind] }} />
         {discardDialog}
         {confirmDialog}
-        <ScreenScroll>
+        {/* The main button stays under the content, above the keyboard. */}
+        <ScreenScroll footer={<Button label={submitLabel} disabled={errors.length > 0 || submitting} onPress={onSave} />}>
           <KindSegmented
             kinds={kinds}
             value={kind}
@@ -297,7 +301,6 @@ function EntryForm({
               />
             </View>
           </Card>
-          <Button label={submitLabel} disabled={errors.length > 0 || submitting} onPress={onSave} />
           {entry ? <Button label="Delete" variant="destructive" disabled={submitting} onPress={onDelete} /> : null}
         </ScreenScroll>
       </ThemedView>

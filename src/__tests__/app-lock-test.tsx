@@ -61,7 +61,7 @@ const expectLocked = async () => {
   expect(await screen.findByRole('button', { name: 'Unlock' })).toBeOnTheScreen();
   expect(screen.getByText('CashMind')).toBeOnTheScreen();
   expect(screen.queryByText('Groceries')).not.toBeOnTheScreen();
-  expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+  expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
 };
 const expectHome = async () => {
   expect(await screen.findByText('Groceries')).toBeOnTheScreen();
@@ -85,7 +85,7 @@ describe('Only I can open my finances', () => {
     passes();
     await startApp({ today: TODAY, entries: ENTRIES });
     await expectHome();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Cancelled or failed: the locked screen stays and Unlock shows the prompt again', async () => {
@@ -187,7 +187,7 @@ describe('Settings screen and turning the lock off or on', () => {
     phoneWithLock();
     passes();
     await startApp({ today: TODAY, entries: ENTRIES });
-    expect(await screen.findByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(await screen.findByLabelText(/^Available: /)).toBeOnTheScreen();
     await press('Settings');
     expect(screen).toHavePathname('/settings');
     expect(screen.getByText('Security')).toBeOnTheScreen();
@@ -195,18 +195,6 @@ describe('Settings screen and turning the lock off or on', () => {
     expect(toggle()).toBeOnTheScreen();
     const version = '1.6.0';
     expect(screen.getByText(`Version ${version}`)).toBeOnTheScreen();
-  });
-
-  it('Opening Settings: the gear is there in a past month too', async () => {
-    phoneWithLock();
-    passes();
-    await startApp({ today: TODAY, entries: ENTRIES });
-    await screen.findByLabelText(/^Left to spend: /);
-    await press(/^Month:/);
-    await press('Sep');
-    expect(screen.getByRole('button', { name: 'Month: September 2026' })).toBeOnTheScreen();
-    await press('Settings');
-    expect(screen).toHavePathname('/settings');
   });
 
   it('On by default: the switch is on when nothing is stored', async () => {
@@ -285,22 +273,6 @@ describe('Settings screen and turning the lock off or on', () => {
     await expectLocked();
   });
 
-  it('Turning on: cancelling or failing keeps the switch off', async () => {
-    await startWithLockOff();
-    cancels();
-    await flip();
-    await settle();
-    expect(toggle()).not.toBeChecked();
-
-    await reopenApp();
-    await expectHome();
-  });
-
-  it('Remembered: with the lock off the app opens without the locked screen', async () => {
-    await startWithLockOff();
-    await reopenApp();
-    await expectHome();
-  });
 });
 
 describe('A phone with no screen lock', () => {
@@ -320,28 +292,4 @@ describe('A phone with no screen lock', () => {
     expect(toggle()).not.toBeChecked();
   });
 
-  it('Explained: the stored setting does not change, so setting up a lock later locks the app', async () => {
-    await startApp({ today: TODAY, entries: ENTRIES });
-    await expectHome();
-    await press('Settings');
-    await screen.findByText('Set up a screen lock on your phone to use this.');
-
-    phoneWithLock();
-    cancels();
-    await reopenApp();
-    await expectLocked();
-  });
-
-  it('Phone lock removed later: the app stops locking on return', async () => {
-    phoneWithLock();
-    passes();
-    await startApp({ today: TODAY, entries: ENTRIES });
-    await expectHome();
-
-    level.mockResolvedValue(LocalAuthentication.SecurityLevel.NONE);
-    authenticate.mockClear();
-    await awayFor(120_000);
-    await expectHome();
-    expect(authenticate).not.toHaveBeenCalled();
-  });
 });

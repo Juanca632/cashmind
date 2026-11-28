@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Home becomes the one screen for every space, like Revolut: "This month" and each pocket. A selector button under the top row names the current space ("This month ▾", "✈️ Japan trip ▾") and opens a sheet that lists every space with its figure, plus "New pocket". A pocket shown on home reuses home's parts: the hero card with its big figure (the balance, in the pocket's colour), "Save into" and "Spend from" actions, Saved and Spent tiles that filter the list, the activity card and the split by category. Each pocket has an optional emoji and one colour from a fixed palette, shown wherever it appears. The separate My pockets and pocket screens and the "See pockets ›" link go away. Out of scope: goals per pocket, moving money between pockets, reordering pockets, a draggable sheet."
 
@@ -32,7 +32,7 @@
 2. *Overdrawn*: **Given** a pocket holds -50,00 €, **Then** the hero shows the red overspent look of home and "This pocket is 50,00 € short."
 3. *Top row*: the month pill and "My plan" are not shown for a pocket; an edit button (pencil, "Edit Japan trip") and the gear are, on the right; under the hero the selector shows the pocket's mark with ✈️ and "Japan trip"
 4. *Actions*: under the hero, "Save into" opens the form as Savings into that pocket, and "Spend from" opens it as an Expense paid from that pocket
-5. *Spent*: there is no Overview section. The activity title row ends with a pill "Spent <total>" (everything ever paid from the pocket, accessible name "Spent, <amount>"); tapping it filters the activity list to its expenses, titles it "Spent" and shows "By category" with its split, and tapping it again shows everything. There is no Saved tile: savings are followed on Main (changed after 029)
+5. *Spent*: there is no Overview section. The activity title row ends with a pill "Spent <total>" (everything ever paid from the pocket, accessible name "Spent, <amount>"); tapping it filters the activity list to its expenses, keeps the title "Activity" and shows "By category" with its split, and tapping it again shows everything. There is no Saved tile: savings are followed on Main (changed after 029)
 6. *Activity*: the activity card lists the pocket's savings and expenses of every month, newest first; with none it says "Nothing saved in or spent from this pocket yet."
 7. *Not month-bound*: a pocket shows every month's entries; spending pace, daily budget and Trends are not shown for it
 

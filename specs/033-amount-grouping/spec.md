@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "When I type a big amount, the field shows no separator for thousands or millions, so it is hard to read."
 

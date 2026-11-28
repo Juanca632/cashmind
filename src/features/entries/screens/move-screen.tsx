@@ -1,6 +1,7 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -72,6 +73,7 @@ type MoveFormProps = {
 
 function MoveForm({ move, defaultFrom, pockets, entries, moves }: MoveFormProps) {
   const db = useSQLiteContext();
+  const headerHeight = useHeaderHeight();
   const theme = useTheme();
   const money = useMoney();
   const today = new Date();
@@ -136,12 +138,14 @@ function MoveForm({ move, defaultFrom, pockets, entries, moves }: MoveFormProps)
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    // The screen sits under the stack header, so the keyboard offset includes it (Expo keyboard guide).
+    <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ThemedView style={styles.screen}>
         <Stack.Screen options={{ title: move ? 'Edit move' : 'Move money' }} />
         {discardDialog}
         {confirmDialog}
-        <ScreenScroll>
+        {/* The main button stays under the content, above the keyboard. */}
+        <ScreenScroll footer={<Button label={move ? 'Save changes' : 'Move'} disabled={!valid || submitting} onPress={onSave} />}>
           <View style={styles.section}>
             <ThemedText type="smallBold" themeColor="textSecondary">
               From
@@ -201,7 +205,6 @@ function MoveForm({ move, defaultFrom, pockets, entries, moves }: MoveFormProps)
             </View>
           </Card>
 
-          <Button label={move ? 'Save changes' : 'Move'} disabled={!valid || submitting} onPress={onSave} />
           {move ? <Button label="Delete move" variant="destructive" disabled={submitting} onPress={onDelete} /> : null}
         </ScreenScroll>
       </ThemedView>

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { ALL_CATEGORIES, isCategoryOf } from '@/features/entries/categories';
-import type { Entry, EntryInput, Move, MoveInput, Pocket, PocketInput, RecurringInput, RecurringItem } from '@/features/entries/rules';
+import type { Entry, EntryInput, Move, MoveInput, Pocket, PocketChanges, PocketInput, RecurringInput, RecurringItem } from '@/features/entries/rules';
 import { ENTRY_KINDS } from '@/shared/kinds';
 import { POCKET_COLOR_NAMES } from '@/shared/theme/theme';
 import {
@@ -75,6 +75,15 @@ function toEntry(row: EntryRow): Entry {
 export async function getEntriesOfMonth(db: SQLiteDatabase, month: string): Promise<Entry[]> {
   const rows = await db.getAllAsync<EntryRow>(
     `SELECT ${COLUMNS} FROM ${FROM_ENTRY} WHERE substr(entry.date, 1, 7) = ? ORDER BY entry.date DESC, entry.id DESC`,
+    month,
+  );
+  return rows.map(toEntry);
+}
+
+/** Every entry dated before the month ('YYYY-MM') starts: what Main carries into it (specs/035-carry-over). */
+export async function getEntriesBefore(db: SQLiteDatabase, month: string): Promise<Entry[]> {
+  const rows = await db.getAllAsync<EntryRow>(
+    `SELECT ${COLUMNS} FROM ${FROM_ENTRY} WHERE substr(entry.date, 1, 7) < ? ORDER BY entry.date, entry.id`,
     month,
   );
   return rows.map(toEntry);
@@ -328,11 +337,11 @@ export async function insertPocket(db: SQLiteDatabase, input: PocketInput): Prom
   return result.lastInsertRowId;
 }
 
-export async function updatePocket(db: SQLiteDatabase, id: number, input: PocketInput): Promise<void> {
+/** Changes a pocket's name, emoji and colour; its starting amount never changes once it is made. */
+export async function updatePocket(db: SQLiteDatabase, id: number, input: PocketChanges): Promise<void> {
   await db.runAsync(
-    'UPDATE pocket SET name = ?, starting_cents = ?, emoji = ?, color = ? WHERE id = ?',
+    'UPDATE pocket SET name = ?, emoji = ?, color = ? WHERE id = ?',
     input.name,
-    input.startingCents,
     input.emoji,
     input.color,
     id,

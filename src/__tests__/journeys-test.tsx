@@ -5,7 +5,7 @@ import {
   choose,
   DEFAULT_POCKET,
   exactText,
-  expectLeftToSpend,
+  expectAvailable,
   partialText,
   press,
   record,
@@ -26,7 +26,7 @@ afterEach(() => {
 const tile = (name: string) => within(screen.getByRole('button', { name }));
 
 describe('Journey: first use, recording income, savings and expenses, changing the plan and reopening', () => {
-  it('goes from an empty app to the left to spend, keeps it after reopening and follows a new percentage', async () => {
+  it('goes from an empty app to the available, keeps it after reopening and follows a new percentage', async () => {
     await startApp({ today: [2026, 10, 7], pockets: [{ name: DEFAULT_POCKET }] });
 
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
@@ -39,22 +39,23 @@ describe('Journey: first use, recording income, savings and expenses, changing t
 
     expect(screen).toHavePathname('/');
     expect(screen.queryByText("Add this month's income")).not.toBeOnTheScreen();
-    await expectLeftToSpend('1 600,00 €');
+    await expectAvailable('2 000,00 €');
     expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
 
     await record('Expense', '900', 'Rent');
-    await expectLeftToSpend('700,00 €');
+    await expectAvailable('1 100,00 €');
 
     await record('Savings', '150', 'Piggy bank');
-    await expectLeftToSpend('700,00 €');
+    await expectAvailable('950,00 €');
     expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();
+    expect(savingsBlock().getByText(exactText('250,00 € more to reach your goal'))).toBeOnTheScreen();
 
     await record('Savings', '450', 'Bonus saved');
-    expect(savingsBlock().getByText(/^✓ In \d+ pockets?$/)).toBeOnTheScreen();
-    await expectLeftToSpend('500,00 €');
+    expect(savingsBlock().getByText('Goal reached')).toBeOnTheScreen();
+    await expectAvailable('500,00 €');
 
     await reopenApp();
-    await expectLeftToSpend('500,00 €');
+    await expectAvailable('500,00 €');
     expect(screen.getByText('Salary')).toBeOnTheScreen();
     expect(screen.getByText('Rent')).toBeOnTheScreen();
     expect(screen.getByText('Piggy bank')).toBeOnTheScreen();
@@ -64,8 +65,9 @@ describe('Journey: first use, recording income, savings and expenses, changing t
     await press('Save plan');
     expect(screen).toHavePathname('/');
     expect(savingsBlock().getByText(partialText('of 1 600 €'))).toBeOnTheScreen();
-    // The goal (1600,00 €) is now above what was saved (600,00 €).
-    await expectLeftToSpend('-500,00 €');
+    // The goal (1600,00 €) is now above what was saved (600,00 €), but Available does not move.
+    expect(savingsBlock().getByText(exactText('1 000,00 € more to reach your goal'))).toBeOnTheScreen();
+    await expectAvailable('500,00 €');
   });
 });
 
@@ -82,13 +84,15 @@ describe('Journey: a new month, repeating the last income and browsing back', ()
     expect(screen.getByRole('button', { name: 'Month: December 2026' })).toBeOnTheScreen();
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
     expect(screen.queryByText('November trip')).not.toBeOnTheScreen();
+    // November ended with 1 200,00 left; December shows it at once, before any income (035).
+    await expectAvailable('1 200,00 €');
 
     await press('Repeat last income');
 
     expect(screen.queryByText("Add this month's income")).not.toBeOnTheScreen();
     expect(tile('Income').getByText(exactText('1 500 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 375 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('1 125,00 €');
+    await expectAvailable('2 700,00 €');
     expect(screen.queryByText('November trip')).not.toBeOnTheScreen();
 
     await press(/^Month:/);
@@ -97,11 +101,11 @@ describe('Journey: a new month, repeating the last income and browsing back', ()
     expect(screen.getByText('November trip')).toBeOnTheScreen();
     expect(tile('Income').getByText(exactText('1 500 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 375 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('825,00 €');
+    await expectAvailable('1 200,00 €');
 
     await press('Back to current month');
     expect(screen.getByRole('button', { name: 'Month: December 2026' })).toBeOnTheScreen();
-    await expectLeftToSpend('1 125,00 €');
+    await expectAvailable('2 700,00 €');
   });
 });
 
@@ -114,7 +118,7 @@ describe('Journey: income edge cases', () => {
         { date: '2026-11-03', kind: 'expense', amountCents: 2500, note: 'Pizza' },
       ],
     });
-    await expectLeftToSpend('1 575,00 €');
+    await expectAvailable('1 975,00 €');
 
     await press(/Pay/);
     await press('Delete');
@@ -123,6 +127,7 @@ describe('Journey: income edge cases', () => {
     expect(screen).toHavePathname('/');
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
     expect(screen.getByText('Pizza')).toBeOnTheScreen();
+    await expectAvailable('-25,00 €');
   });
 
   it('A past month without income accepts one, and its figures appear there only', async () => {
@@ -139,7 +144,7 @@ describe('Journey: income edge cases', () => {
 
     expect(screen.getByRole('button', { name: 'Month: September 2026' })).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 750 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('1 650,00 €');
+    await expectAvailable('2 400,00 €');
 
     await press('Back to current month');
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();

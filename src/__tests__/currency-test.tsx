@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { act, screen } from 'expo-router/testing-library';
 
-import { answerDialog, choose, dumpDevice, expectDialog, expectNoDialog, exactText, partialText, press, reopenApp, startApp, type, type SeedEntry } from '../test-support/app';
+import { answerDialog, choose, dumpDevice, expectDialog, expectNoDialog, exactText, partialText, press, reopenApp, savingsBlock, showPocket, startApp, type, type SeedEntry } from '../test-support/app';
 import { seedDevice } from '../test-support/fake-sqlite';
 
 jest.mock('expo-sqlite', () => jest.requireActual('../test-support/fake-sqlite').expoSqliteMock);
@@ -84,7 +85,7 @@ describe('Keep my budget in my own currency', () => {
 
   it('Default: a user who never opens Settings sees euros as before, and the form takes euros', async () => {
     await startApp({ today: TODAY, plans: PLAN, entries: [salary, groceries] });
-    expect(screen.getByLabelText(partialText('Left to spend: 2 950,00 €'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(partialText('Available: 2 950,00 €'))).toBeOnTheScreen();
     await press('Add expense');
     expect(screen.getByText('€')).toBeOnTheScreen();
     expect(amountField().props.placeholder).toBe('0,00');
@@ -107,7 +108,7 @@ describe('Keep my budget in my own currency', () => {
     shown('$3,000');
     shown('$50.00');
     shown('$12.50');
-    expect(screen.getByLabelText(partialText('Left to spend: $2,937.50'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(partialText('Available: $2,937.50'))).toBeOnTheScreen();
     expect(screen.queryByText(partialText('€'))).not.toBeOnTheScreen();
   });
 
@@ -128,7 +129,7 @@ describe('Keep my budget in my own currency', () => {
 
     shown('$ 3.000');
     shown('$ 50');
-    expect(screen.getByLabelText(partialText('Left to spend: $ 2.950'))).toBeOnTheScreen();
+    expect(screen.getByLabelText(partialText('Available: $ 2.950'))).toBeOnTheScreen();
     expect(screen.queryByText(partialText('€'))).not.toBeOnTheScreen();
   });
 
@@ -423,5 +424,134 @@ describe('Type amounts in that currency', () => {
     await press('Add expense');
     expect(screen.getByText('The amount must be greater than 0.')).toBeOnTheScreen();
     expect(await storedAmounts()).toEqual([300000]);
+  });
+});
+
+describe('Read a big amount while typing it (033)', () => {
+  const TODAY: [number, number, number] = [2026, 10, 25];
+  const NO_GOAL: [number, string][] = [[0, '2026-01']];
+  const salary = { date: '2026-11-01', kind: 'income', amountCents: 200000, note: 'Pay' } as const;
+  const rent = { date: '2026-11-02', kind: 'expense', amountCents: 123450, note: 'Rent', category: 'housing' } as const;
+  const field = (label = 'Amount') => screen.getByLabelText(label);
+  const rows = async (sql: string) => {
+    let out: any[] = [];
+    await seedDevice(async (db) => {
+      out = await db.getAllAsync(sql);
+    });
+    return out;
+  };
+
+  describe('Read a big amount while typing it (033): entry form', () => {
+    it.each([
+      ['COP', '1500000', '1.500.000', 150000000],
+      ['EUR', '1500000,5', '1 500 000,5', 150000050],
+      ['USD', '1500000.5', '1,500,000.5', 150000050],
+    ])('Typing: in %s, typing %s shows "%s" and saves %d cents', async (code, typed, shown, cents) => {
+      await startApp({ today: TODAY, plans: NO_GOAL, entries: [salary], raw: store(code) });
+      await press('Add expense');
+      await type('Amount', typed);
+      expect(field()).toHaveDisplayValue(shown);
+
+      await press('Add expense');
+      const stored = (await rows('SELECT amount_cents FROM entry')).map((r) => r.amount_cents);
+      expect(stored).toContain(cents);
+    });
+
+  });
+
+  describe('Read a big amount while typing it (033): editing an existing amount', () => {
+    it('Editing: in pesos 1234567 opens as "1.234.567"', async () => {
+      await startApp({ today: TODAY, plans: NO_GOAL, entries: [salary, { ...rent, amountCents: 123456700 }], raw: store('COP') });
+      await press(/Rent/);
+      expect(field()).toHaveDisplayValue('1.234.567');
+    });
+
+  });
+
+  describe('Read a big amount while typing it (033): everywhere', () => {
+    it('Monthly entry form groups the amount', async () => {
+      const raw = [
+        "INSERT INTO recurring (id, kind, category, amount_cents, note, active, last_month) VALUES (1, 'expense', 'housing', 90000, 'Rent', 1, '2026-11')",
+        "INSERT INTO entry (date, kind, category, amount_cents, note, recurring_id) VALUES ('2026-11-02', 'expense', 'housing', 90000, 'Rent', 1)",
+      ];
+      await startApp({ today: TODAY, entries: [salary], raw });
+      await press('My plan');
+      expect(screen.getByRole('button', { name: /^Rent, .*every month$/ })).toBeOnTheScreen();
+      await press(/^Rent, .*every month$/);
+      expect(field()).toHaveDisplayValue('900,00');
+      await type('Amount', '1500000,5');
+      expect(field()).toHaveDisplayValue('1 500 000,5');
+      await press('Save changes');
+      expect((await rows('SELECT amount_cents FROM recurring')).map((r) => r.amount_cents)).toEqual([150000050]);
+    });
+
+    it('A pocket\'s starting amount groups and saves what was typed', async () => {
+      await startApp({ today: TODAY, entries: [salary] });
+      await press(/^Space: /);
+      await press(/New pocket$/);
+      await type('Name', 'Japan trip');
+      await type('Amount', '1500000,5');
+      expect(field()).toHaveDisplayValue('1 500 000,5');
+      await press('Create pocket');
+      expect((await rows('SELECT starting_cents FROM pocket')).map((r) => r.starting_cents)).toEqual([150000050]);
+    });
+
+    it('Move groups the amount', async () => {
+      await startApp({ today: TODAY, plans: NO_GOAL, entries: [salary], pockets: [{ name: 'Emergency fund', startingCents: 200000000 }, { name: 'Car' }] });
+      await showPocket('Emergency fund');
+      await press('Move');
+      await type('Amount', '1500000,5');
+      expect(field()).toHaveDisplayValue('1 500 000,5');
+      await press('Move');
+      expect((await rows('SELECT amount_cents FROM move')).map((r) => r.amount_cents)).toEqual([150000050]);
+    });
+  });
+
+  describe('Read a big amount while typing it (033): never cut (scenario 9, FR-005)', () => {
+    const size = () => StyleSheet.flatten(field().props.style)?.fontSize;
+
+    it.each([
+      ['1', 56],
+      ['1234567', 56], // "1 234 567" is 9 characters: full size
+      ['12345678', 50], // "12 345 678" is 10 characters: floor(56 * 9 / 10)
+      ['123456789,12', 36], // "123 456 789,12" is 14 characters: floor(56 * 9 / 14)
+    ])('Entry form: typing %s gives a font size of %d', async (typed, expected) => {
+      await startApp({ today: TODAY, entries: [salary] });
+      await press('Add expense');
+      await type('Amount', typed);
+      expect(size()).toBe(expected);
+    });
+
+  });
+});
+
+describe('Whole pesos', () => {
+  const NOV_26: [number, number, number] = [2026, 10, 26];
+  const PLAN_20: [number, string][] = [[20, '2026-01']];
+  const COP = store('COP');
+  const income = { date: '2026-11-26', kind: 'income', amountCents: 123456700, note: 'Pay' } as const;
+  const spent = { date: '2026-11-26', kind: 'expense', amountCents: 10000000, note: 'Rent' } as const;
+
+  describe('Pesos never show cents', () => {
+    it('Goal, Available and Daily budget: 20 % of $ 1.234.567 is $ 246.913, Available is $ 1.134.567 and the day is "≈ $ 226.913 / day · 5 days left"', async () => {
+      await startApp({ today: NOV_26, plans: PLAN_20, entries: [income, spent], pockets: [{ name: 'Emergency' }], raw: COP });
+
+      expect(screen.getByLabelText(partialText('Available: $ 1.134.567'))).toBeOnTheScreen();
+      expect(screen.getByText(exactText('≈ $ 226.913 / day · 5 days left'))).toBeOnTheScreen();
+      expect(savingsBlock().getByText(exactText('$ 246.913 more to reach your goal'))).toBeOnTheScreen();
+      expect(screen.queryByText(/,\d/)).not.toBeOnTheScreen();
+    });
+
+  });
+
+  describe('Edge cases', () => {
+    it('Amounts with cents: an expense of 12,50 shows as $ 12 in pesos and its form still shows the cents', async () => {
+      const cinema = { date: '2026-11-04', kind: 'expense', amountCents: 1250, note: 'Cinema' } as const;
+      await startApp({ today: NOV_26, plans: PLAN_20, entries: [income, cinema], raw: COP });
+
+      expect(screen.getAllByText(exactText('$ 12')).length).toBeGreaterThan(0);
+      await press(/Cinema/);
+      expect(screen.getByLabelText('Amount').props.value).toMatch(/12[,.]50/);
+    });
   });
 });

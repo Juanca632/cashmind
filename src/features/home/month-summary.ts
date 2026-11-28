@@ -10,25 +10,57 @@ export type MonthSummary = {
   spent: number;
   /** What the plan asks to save this month. */
   goal: number;
-  /** What can still be spent: negative when more was spent than there is. */
-  left: number;
+  /** What Main brought from earlier months: negative when they ended short (specs/035-carry-over). */
+  carried: number;
+  /** Main's money at the month's end: what was carried in plus the month's own money not yet spent
+   * or saved. Negative when more went out than there was. */
+  available: number;
 };
 
 /**
- * One rule for every month: the goal is the percentage of the income, and left to spend is the
- * income plus what was moved into Main from pockets, minus what was spent and minus the larger of
- * the goal and what was saved. Moved money is neither income nor savings, so the goal does not
- * change (specs/028-move-money).
+ * One rule for every month: available is what was carried in from earlier months plus the income
+ * and what was moved into Main from pockets, minus what was spent and what was saved
+ * (specs/034-available-money, specs/035-carry-over). The goal, the percentage of the month's own
+ * income, is only shown as progress and never taken out. Moved and carried money is neither income
+ * nor savings, so the goal does not change (specs/028-move-money).
  */
-export function monthSummary(totals: Record<EntryKind, number>, savingsPercent: number, movedInCents = 0, unitCents = 1): MonthSummary {
+export function monthSummary(
+  totals: Record<EntryKind, number>,
+  savingsPercent: number,
+  movedInCents = 0,
+  unitCents = 1,
+  carriedCents = 0,
+): MonthSummary {
   const { income, savings: saved, expense: spent } = totals;
   const goal = savingsGoal(income, savingsPercent, unitCents);
-  return { income, saved, spent, goal, left: income + movedInCents - spent - Math.max(goal, saved) };
+  return { income, saved, spent, goal, carried: carriedCents, available: carriedCents + income + movedInCents - spent - saved };
+}
+
+/**
+ * What Main carries into `month`: everything recorded before it, counted the way a month counts it
+ * (income in, expenses not paid from a pocket and savings out, money moved into Main in). Like a
+ * bank account, a short month carries its shortfall on (specs/035-carry-over).
+ */
+export function carriedInto(
+  entriesBefore: readonly Pick<Entry, 'kind' | 'amountCents' | 'pocketId' | 'date'>[],
+  moves: readonly Pick<Move, 'date' | 'toPocketId' | 'amountCents'>[],
+  month: string,
+): number {
+  let cents = 0;
+  for (const entry of entriesBefore) {
+    if (entry.date.slice(0, 7) >= month || !countsInMonth(entry)) continue;
+    cents += entry.kind === 'income' ? entry.amountCents : -entry.amountCents;
+  }
+  for (const move of moves) {
+    if (move.toPocketId === null && move.date.slice(0, 7) < month) cents += move.amountCents;
+  }
+  return cents;
 }
 
 /**
  * The one way a month's figures are worked out from what was recorded, for home and the spaces
- * sheet alike: expenses paid from a pocket are left out (026) and money moved into Main is added (028).
+ * sheet alike: expenses paid from a pocket are left out (026), money moved into Main is added (028)
+ * and so is what earlier months carried in (035).
  */
 export function monthFigures(
   entries: readonly Pick<Entry, 'kind' | 'amountCents' | 'pocketId'>[],
@@ -37,22 +69,24 @@ export function monthFigures(
   month: string,
   /** The currency's smallest unit in hundredths (`Money.unitCents`); the goal is rounded down to it. */
   unitCents = 1,
+  /** What Main carries in from earlier months (`carriedInto`). */
+  carriedCents = 0,
 ): MonthSummary {
-  return monthSummary(totalsByKind(entries.filter(countsInMonth)), savingsPercent, movedIntoMain(moves, month), unitCents);
+  return monthSummary(totalsByKind(entries.filter(countsInMonth)), savingsPercent, movedIntoMain(moves, month), unitCents, carriedCents);
 }
 
 /** What can be spent each remaining day of the current month, today included. */
 export type DailyAllowance = { cents: number; daysLeft: number };
 
 /**
- * Left to spend shared over the days left in the month, today included, rounded down to the cent
- * so following it never overspends. Null in other months than today's or with nothing left.
+ * Available shared over the days left in the month, today included, rounded down to the cent
+ * so following it never overspends. Null in other months than today's or with nothing available.
  */
-export function dailyAllowance(leftCents: number, today: Date, month: string): DailyAllowance | null {
-  if (month !== monthKey(today) || leftCents <= 0) return null;
+export function dailyAllowance(availableCents: number, today: Date, month: string): DailyAllowance | null {
+  if (month !== monthKey(today) || availableCents <= 0) return null;
   const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const daysLeft = lastDay - today.getDate() + 1;
-  return { cents: Math.floor(leftCents / daysLeft), daysLeft };
+  return { cents: Math.floor(availableCents / daysLeft), daysLeft };
 }
 
 /** The month's spending day by day against the plan's pace. Money in cents; days are 1-based. */
@@ -82,7 +116,8 @@ export function paceAt(pace: Pick<SpendingPace, 'startCents' | 'endCents' | 'day
 /**
  * One rule for the curve and the line: both start from the expenses that repeat every month (they
  * are recorded on the 1st), so fixed costs never make the month look ahead of its pace. The line
- * ends at what the month can spend: the income minus the larger of the goal and what was saved.
+ * ends at what the month can spend: what was carried in plus the income and moves into Main minus
+ * what was saved (034, 035).
  */
 export function spendingPace(entries: readonly PaceEntry[], spendableCents: number, month: string, today: Date): SpendingPace {
   const [year, monthNumber] = month.split('-').map(Number);

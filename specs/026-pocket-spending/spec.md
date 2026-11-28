@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "An expense can be paid from a pocket instead of the month: on a trip the user spends what they saved for it. It is recorded from the pocket's screen ("Spend from this pocket") or from the expense form ("Paid from"). It lowers the pocket's balance and keeps its normal category, but counts in no month figure: not in Spent, left to spend, the spending pace, the daily budget or Trends. It still shows in the month's lists, marked with its pocket. A pocket may go below zero, and it then shows in red. Out of scope: a budget for a period with its pace (next step), moving money between pockets, income into a pocket."
 

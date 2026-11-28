@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Savings go into pockets the user creates and names (like Nequi or Bancolombia "bolsillos", or Monzo Pots), instead of the fixed savings categories. A pocket can start with money saved before using the app; that starting amount does not count as this month's savings. "My pockets", opened from home, lists every pocket with its balance and the total; a pocket shows its balance and its savings. Existing savings move into pockets named after their old category, losing nothing. A pocket with savings cannot be deleted, only renamed. Out of scope: spending from a pocket (next step, with a normal category), a budget for a period with its pace, goals per pocket, icons per pocket, moving money between pockets."
 
