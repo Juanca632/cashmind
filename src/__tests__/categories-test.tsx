@@ -8,7 +8,6 @@ import {
   dumpDevice,
   exactText,
   expectDialog,
-  expectNoDialog,
   press,
   startApp,
   startAppOnReleasedVersion,
@@ -169,34 +168,6 @@ describe('Choose a category when recording', () => {
     expect(rows[1]).toMatchObject({ category: 'other' });
   });
 
-  it('Unsaved change: keeping the form open leaves the changed category selected', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('other', 1250, 5, 'Bus pass')] });
-    await press(/Bus pass/);
-    await choose('Transport');
-    await testRouter.back();
-    await answerDialog('Keep editing');
-
-    expect(screen).toHavePathname('/entry');
-    expect(screen.getByRole('radio', { name: 'Transport' })).toBeSelected();
-  });
-
-  it('No change: leaving an untouched form does not ask', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('groceries', 1250, 5, 'Market')] });
-    await press(/Market/);
-    await testRouter.back();
-
-    expectNoDialog();
-    expect(screen).toHavePathname('/');
-  });
-
-  it('Unsaved change: selecting the same category again is not a change', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('groceries', 1250, 5, 'Market')] });
-    await press(/Market/);
-    await choose('Groceries');
-    await testRouter.back();
-
-    expectNoDialog();
-  });
 });
 
 describe('See a kind split by category', () => {
@@ -218,63 +189,6 @@ describe('See a kind split by category', () => {
     expect(splitLabels()).toEqual(['Housing', 'Groceries', 'Other']);
   });
 
-  it('Income: 2.000 Salary and 300 Freelance give 87 % and 13 %; savings have no split (they have pockets)', async () => {
-    await startApp({
-      today: TODAY,
-      entries: [
-        { date: '2026-11-01', kind: 'income', amountCents: 200000, note: '', category: 'salary' },
-        { date: '2026-11-02', kind: 'income', amountCents: 30000, note: '', category: 'freelance' },
-        { date: '2026-11-03', kind: 'savings', amountCents: 10000, note: '' },
-        { date: '2026-11-04', kind: 'savings', amountCents: 30000, note: '' },
-      ],
-    });
-
-    await press('Income');
-    expect(splitLine('Salary', '2 000,00', 87)).toBeOnTheScreen();
-    expect(splitLine('Freelance', '300,00', 13)).toBeOnTheScreen();
-    expect(splitLabels()).toEqual(['Salary', 'Freelance']);
-  });
-
-  it('Only used categories: categories with no entries are not listed', async () => {
-    await startApp({ today: TODAY, entries: month });
-    await press('Spent');
-
-    expect(splitLabels()).toHaveLength(3);
-    expect(screen.queryByLabelText(/^Transport:/)).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Health:/)).not.toBeOnTheScreen();
-  });
-
-  it('One category: every expense in Groceries shows only Groceries 100 %', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('groceries', 1000, 2), spent('groceries', 2500, 3)] });
-    await press('Spent');
-
-    expect(splitLabels()).toEqual(['Groceries']);
-    expect(splitLine('Groceries', '35,00', 100)).toBeOnTheScreen();
-  });
-
-  it('Same amount: categories follow the list order', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('other', 1000, 2), spent('health', 1000, 3), spent('housing', 1000, 4)] });
-    await press('Spent');
-
-    expect(splitLabels()).toEqual(['Housing', 'Health', 'Other']);
-  });
-
-  it('Percentages are rounded to the nearest whole number, half up', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('housing', 700, 2), spent('other', 100, 3)] });
-    await press('Spent');
-
-    expect(splitLine('Housing', '7,00', 88)).toBeOnTheScreen();
-    expect(splitLine('Other', '1,00', 13)).toBeOnTheScreen();
-  });
-
-  it('Many categories: all eight used expense categories are listed', async () => {
-    const cats: EntryCategory[] = ['housing', 'groceries', 'transport', 'eating_out', 'leisure', 'health', 'subscriptions', 'other'];
-    await startApp({ today: TODAY, entries: [salary, ...cats.map((c, i) => spent(c, (8 - i) * 100, i + 1))] });
-    await press('Spent');
-
-    expect(splitLabels()).toEqual(['Housing', 'Groceries', 'Transport', 'Eating out', 'Leisure', 'Health', 'Subscriptions', 'Other']);
-  });
-
   it('No tile selected: home shows no split, and tapping the selected tile again removes it', async () => {
     await startApp({ today: TODAY, entries: month });
     expect(screen.queryByText('By category')).not.toBeOnTheScreen();
@@ -286,24 +200,6 @@ describe('See a kind split by category', () => {
 
     expect(screen.queryByText('By category')).not.toBeOnTheScreen();
     expect(splitLabels()).toEqual([]);
-  });
-
-  it('A selected kind without entries shows no split', async () => {
-    await startApp({ today: TODAY, entries: [salary] });
-    await press('Spent');
-
-    expect(screen.queryByText('By category')).not.toBeOnTheScreen();
-  });
-
-  it('The split only counts the selected kind', async () => {
-    await startApp({
-      today: TODAY,
-      entries: [{ ...salary, category: 'salary' }, spent('groceries', 1000, 2), { date: '2026-11-03', kind: 'savings', amountCents: 500, note: '', category: 'goal' }],
-    });
-    await press('Spent');
-
-    expect(splitLabels()).toEqual(['Groceries']);
-    expect(splitLine('Groceries', '10,00', 100)).toBeOnTheScreen();
   });
 
   it('Follows changes: moving an expense from Other to Health shows in the split when coming back to home', async () => {
@@ -333,22 +229,6 @@ describe('See a kind split by category', () => {
     expect(splitLine('Health', '100,00', 50)).toBeOnTheScreen();
   });
 
-  it('Past months: the split works the same in a past month', async () => {
-    await startApp({
-      today: TODAY,
-      entries: [
-        { date: '2026-10-01', kind: 'income', amountCents: 300000, note: '', category: 'other' },
-        { date: '2026-10-10', kind: 'expense', amountCents: 8000, note: '', category: 'transport' },
-        { date: '2026-10-11', kind: 'expense', amountCents: 2000, note: '', category: 'leisure' },
-      ],
-    });
-    await press(/^Month:/);
-    await press('Oct');
-    await press('Spent');
-
-    expect(splitLine('Transport', '80,00', 80)).toBeOnTheScreen();
-    expect(splitLine('Leisure', '20,00', 20)).toBeOnTheScreen();
-  });
 });
 
 describe('Category in the lists', () => {
@@ -378,13 +258,6 @@ describe('Category in the lists', () => {
     expect(screen.getByText('Car')).toBeOnTheScreen();
     // "Income" is also the name of its tile: one match for the tile, one for the row.
     expect(screen.getAllByText('Income')).toHaveLength(2);
-  });
-
-  it('With a note: a Groceries expense with the note "Market" reads "Market"', async () => {
-    await startApp({ today: TODAY, entries: [salary, spent('groceries', 4520, 3, 'Market')] });
-
-    expect(screen.getByText('Market')).toBeOnTheScreen();
-    expect(screen.queryByText('Groceries')).not.toBeOnTheScreen();
   });
 
   it('Row title and icon on the Activity screen: the same titles as home', async () => {

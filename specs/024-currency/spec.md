@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "In Settings the user picks the app's currency: euro (EUR), US dollar (USD) or Colombian peso (COP), only these three. One currency for the whole app, euro by default. Changing it does not convert amounts: it only changes how they are shown and typed. Each currency is shown in its usual format; the peso has no decimals. Out of scope: multi-currency, conversion, exchange rates, any other currency."
 

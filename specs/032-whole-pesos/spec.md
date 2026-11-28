@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "In Colombian pesos the daily budget and the spending pace sentence show cents; pesos have no cents."
 

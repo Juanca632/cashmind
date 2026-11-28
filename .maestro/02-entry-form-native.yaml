@@ -1,5 +1,7 @@
 appId: com.juancrestrepo.cashmind
 # Smoke: Android calendar, keyboard and back button on the entry form (017 US2, 001 US3-4, 022, 033).
+# The e2e-tester runs this flow with dark mode on (`adb shell cmd uimode night yes`; back to
+# `night no` afterwards), so the native date picker and dialogs are also seen in the dark theme.
 ---
 - runFlow: subflows/launch-clean.yaml
 - runFlow:
@@ -7,9 +9,11 @@ appId: com.juancrestrepo.cashmind
     env:
       AMOUNT: "1000"
 - tapOn: "Add expense"
+- takeScreenshot: entry-form-dark
 # Calendar: pick the 1st of the month.
 - tapOn: "Date: .*"
 - tapOn: "1"
+- takeScreenshot: calendar-dark
 - tapOn: "OK"
 - assertVisible: "Date: .* 1 .*"
 # Calendar: closing without confirming keeps the date.
@@ -20,6 +24,7 @@ appId: com.juancrestrepo.cashmind
 # nothing was typed, so the first back is not spent on closing a keyboard.
 - back
 - assertVisible: "Discard changes?"
+- takeScreenshot: discard-dialog-dark
 - tapOn: "Keep editing"
 - assertVisible: "Date: .* 1 .*"
 # The keyboard stays closed after "Keep editing", so the next back asks again.
@@ -32,6 +37,7 @@ appId: com.juancrestrepo.cashmind
 - tapOn: "Amount"
 - inputText: "1500000"
 - assertVisible: "1.500.000"
+- takeScreenshot: long-amount-dark
 - hideKeyboard
 - back
 - assertVisible: "Discard changes?"

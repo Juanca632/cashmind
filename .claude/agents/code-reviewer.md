@@ -16,7 +16,7 @@ Either the name of a Spec Kit feature directory, whose artifacts live in `specs/
 1. Read the feature artifacts, `.specify/memory/constitution.md`, `AGENTS.md`, and the diff (`git diff` and `git status` for new files; read new files in full).
 2. Check, in this order:
    - **Spec compliance:** every requirement and scenario in the feature's spec is implemented; nothing outside its scope was added; if the feature changes behavior described in a baseline spec (`specs/001-*` to `specs/003-*`), that spec was updated.
-   - **Money correctness:** amounts are integer cents end to end, no floats stored, rounding matches the design, totals add up, edge cases (zero or empty input, 0 %, negative left to spend, savings above the goal, goal rounding, month boundaries) are handled.
+   - **Money correctness:** amounts are integer cents end to end, no floats stored, rounding matches the design, totals add up, edge cases (zero or empty input, 0 %, negative Available, savings above the goal, goal rounding, month boundaries) are handled.
    - **Data safety:** SQLite migrations are versioned, run in a transaction, and preserve existing user data (before v1.0.0, a step may drop data of a removed feature only when the feature's spec says so and the developer agreed); queries use parameters, never string interpolation of user input.
    - **Privacy:** no network calls, analytics or logging of financial data.
    - **Tests:** domain logic changes have unit tests and user-facing changes have integration journeys covering the spec scenarios, written by the `test-writer` subagent.

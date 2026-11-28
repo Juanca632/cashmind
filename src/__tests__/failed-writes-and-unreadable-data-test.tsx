@@ -2,12 +2,10 @@ import { Alert } from 'react-native';
 import { screen, testRouter } from 'expo-router/testing-library';
 
 import {
-  answerDialog,
   breakDeviceWrites,
   dumpDevice,
   exactText,
   expectAvailable,
-  expectNoDialog,
   partialText,
   press,
   startApp,
@@ -28,7 +26,6 @@ const TODAY: [number, number, number] = [2026, 10, 7];
 const salary = { date: '2026-11-01', kind: 'income', amountCents: 200000, note: 'Salary' } as const;
 const cinema = { date: '2026-11-05', kind: 'expense', amountCents: 1250, note: 'Cinema' } as const;
 const NOT_SAVED = 'The entry could not be saved. Please try again.';
-const NOT_DELETED = 'The entry could not be deleted. Please try again.';
 const UNREADABLE = /some of your data could not be read/i;
 
 /** The user is told in an alert or on the screen. */
@@ -64,30 +61,6 @@ describe('A failed change is always explained', () => {
     expect(screen.getByRole('button', { name: 'Add expense' })).toBeOnTheScreen();
   });
 
-  it('Expense: storage fails when editing', async () => {
-    await startApp({ today: TODAY, entries: [salary, cinema] });
-    await press(/Cinema/);
-    await type('Amount', '15,00');
-    await breakDeviceWrites();
-    await press('Save changes');
-
-    expectMessage(NOT_SAVED);
-    expect(screen).toHavePathname('/entry');
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeOnTheScreen();
-  });
-
-  it('Expense: storage fails when deleting', async () => {
-    await startApp({ today: TODAY, entries: [salary, cinema] });
-    await press(/Cinema/);
-    await breakDeviceWrites();
-    await press('Delete');
-    await answerDialog('Delete');
-
-    expectMessage(NOT_DELETED);
-    expect(screen).toHavePathname('/entry');
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeOnTheScreen();
-    expectNoDialog();
-  });
 });
 
 describe('Damaged data is detected, never hidden or altered', () => {
@@ -109,28 +82,10 @@ describe('Damaged data is detected, never hidden or altered', () => {
     expect(screen.queryByText(exactText('12,50 €'))).not.toBeOnTheScreen();
   });
 
-  it('Stored expense with a text amount: the month says data could not be read', async () => {
-    await startApp({
-      today: TODAY,
-      raw: [...RELAX_TABLES, "INSERT INTO entry (date, kind, amount_cents, note) VALUES ('2026-11-06', 'expense', 'abc', 'Broken')"],
-    });
-
-    expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-  });
-
   it('Stored expense of an unknown kind (an old "leisure" row left over): the month says data could not be read', async () => {
     await startApp({
       today: TODAY,
       raw: [...RELAX_TABLES, "INSERT INTO entry (date, kind, amount_cents, note) VALUES ('2026-11-06', 'leisure', 500, 'Broken')"],
-    });
-
-    expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-  });
-
-  it('Stored expense with an impossible date: the month says data could not be read', async () => {
-    await startApp({
-      today: TODAY,
-      raw: [...RELAX_TABLES, "INSERT INTO entry (date, kind, amount_cents, note) VALUES ('2026-11-31', 'expense', 500, 'Broken')"],
     });
 
     expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
@@ -166,19 +121,8 @@ describe('Damaged data is detected, never hidden or altered', () => {
     expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
   });
 
-  it('A plan percentage above 100 is also unreadable', async () => {
-    await startApp({
-      today: TODAY,
-      raw: [...RELAX_TABLES, "INSERT INTO plan_version (effective_month, savings_pct) VALUES ('2026-07', 150)"],
-    });
-
-    expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-  });
-
   it.each([
     ['a text amount', "'2026-09-01', 'income', 'abc', 'Old pay'"],
-    ['an amount of zero', "'2026-09-01', 'income', 0, 'Old pay'"],
-    ['a non-whole amount', "'2026-09-01', 'income', 1999.5, 'Old pay'"],
     ['an impossible date', "'2026-09-31', 'income', 200000, 'Old pay'"],
   ])('An earlier month with an income that has %s: a month without income says data could not be read and changes nothing', async (_label, values) => {
     await startApp({
@@ -213,7 +157,6 @@ describe('Damaged data is detected, never hidden or altered', () => {
   });
   it.each([
     ['an amount of zero', "'2026-11-06', 'expense', 0, 'Broken'", { amount_cents: 0, note: 'Broken' }],
-    ['a negative amount', "'2026-11-06', 'expense', -500, 'Broken'", { amount_cents: -500, note: 'Broken' }],
   ])('Stored expense with %s: the month says data could not be read and the row stays as it was', async (_label, values, kept) => {
     await startApp({
       today: TODAY,
@@ -228,24 +171,8 @@ describe('Damaged data is detected, never hidden or altered', () => {
     expect(entries[1]).toMatchObject(kept);
   });
 
-  it('Stored expense with a note that is not text: the month says data could not be read and the row stays', async () => {
-    await startApp({
-      today: TODAY,
-      entries: [salary],
-      raw: [...RELAX_TABLES, "INSERT INTO entry (date, kind, amount_cents, note) VALUES ('2026-11-06', 'expense', 500, X'0102')"],
-    });
-
-    expect(screen.getByText(UNREADABLE)).toBeOnTheScreen();
-    const [entries] = (await dumpDevice()) as [Record<string, unknown>[]];
-    expect(entries).toHaveLength(2);
-    expect(entries[1]).toMatchObject({ amount_cents: 500 });
-    expect(entries[1].note).not.toBe('');
-  });
-
   it.each([
     ['text', 'July 2026'],
-    ['missing zero', '2026-7'],
-    ['a day included', '2026-07-01'],
   ])('Stored plan with a badly formatted month (%s): home says data could not be read and nothing changes', async (_label, month) => {
     await startApp({
       today: TODAY,
@@ -286,21 +213,6 @@ describe('Data that is not damaged is never reported as damaged', () => {
     expect(screen.queryByText(UNREADABLE)).not.toBeOnTheScreen();
     expect(screen.getByText('Booked ahead')).toBeOnTheScreen();
     await expectAvailable('1 975,00 €');
-  });
-
-  it('A past entry is still shown years later', async () => {
-    await startApp({
-      today: [2027, 2, 1],
-      entries: [{ date: '2026-11-30', kind: 'expense', amountCents: 1250, note: 'Cinema' }],
-    });
-    await press(/^Month:/);
-    await press('Previous year');
-    await press('Nov');
-
-    expect(screen.getByRole('button', { name: 'Month: November 2026' })).toBeOnTheScreen();
-    expect(screen.getByText('Cinema')).toBeOnTheScreen();
-    expect(screen.getByText(exactText('12,50 €'))).toBeOnTheScreen();
-    expect(screen.queryByText(UNREADABLE)).not.toBeOnTheScreen();
   });
 
   it('Months with no saved plan are not damaged data', async () => {

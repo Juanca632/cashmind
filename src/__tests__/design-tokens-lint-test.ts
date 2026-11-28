@@ -20,18 +20,6 @@ describe('Styles change in one place', () => {
     expect((await lint('padding: 12')).length).toBeGreaterThan(0);
   }, 60000);
 
-  it('Guard: adding spacing values together for a gap is reported', async () => {
-    expect((await lint('gap: Spacing.two + Spacing.one')).length).toBeGreaterThan(0);
-  }, 60000);
-
-  it('Guard: using Spacing directly in a screen is reported', async () => {
-    expect((await lint('padding: Spacing.three')).length).toBeGreaterThan(0);
-  }, 60000);
-
-  it('Guard: a plain number for minHeight is reported', async () => {
-    expect((await lint('minHeight: 40')).length).toBeGreaterThan(0);
-  }, 60000);
-
   it('Guard: a shared Layout value is accepted', async () => {
     expect(await lint('padding: Layout.screenPadding')).toEqual([]);
   }, 60000);

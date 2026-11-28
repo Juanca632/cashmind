@@ -1,7 +1,9 @@
-import { screen, within } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, screen, within } from 'expo-router/testing-library';
 
 import {
   answerDialog,
+  choose,
   exactText,
   expectAvailable,
   openSpaces,
@@ -180,5 +182,83 @@ describe('Daily budget and pace include what was carried (035 US3)', () => {
     await openSpaces();
 
     expect(screen.getByRole('radio', { name: exactText('Main, 2 000,00 €') })).toBeOnTheScreen();
+  });
+});
+
+describe('Carry across the year end and over empty months (035)', () => {
+  it('Year end: December 2026 leaves 600,00 and January 2027 shows 600,00 available before its own entries are added', async () => {
+    await startApp({
+      today: [2027, 0, 10],
+      plans: PLAN_20,
+      entries: [income('2026-12-01', 100000), expense('2026-12-20', 40000), income('2027-01-02', 50000)],
+    });
+
+    await expectAvailable('1 100,00 €');
+  });
+
+  it('Empty months: September leaves 600,00 and December shows it although October and November have nothing', async () => {
+    await startApp({
+      today: DEC_22,
+      plans: PLAN_20,
+      entries: [income('2026-09-01', 100000), expense('2026-09-02', 40000), income('2026-12-01', 10000)],
+    });
+
+    await expectAvailable('700,00 €');
+  });
+});
+
+describe('Carry in Colombian pesos (035)', () => {
+  it('Daily budget: $ 1.000.000,50 carried and $ 200.000 income on 26 November give "≈ $ 240.000 / day · 5 days left", never rounded up', async () => {
+    await startApp({
+      today: [2026, 10, 26],
+      plans: [[0, '2026-01']],
+      entries: [income('2026-10-01', 100000450), income('2026-11-01', 20000000)],
+      raw: ["INSERT INTO setting (key, value) VALUES ('currency', 'COP')"],
+    });
+
+    expect(screen.getByLabelText(partialText('Available: $ 1.200.004'))).toBeOnTheScreen();
+    expect(screen.getByText(exactText('≈ $ 240.000 / day · 5 days left'))).toBeOnTheScreen();
+    expect(screen.queryByText(/,\d/)).not.toBeOnTheScreen();
+  });
+});
+
+describe('Changing the plan or the currency never changes what is carried (035)', () => {
+  it('Plan: saving 50 % on My plan leaves December Available at 2000,00 and changes only the goal', async () => {
+    await startApp({ today: DEC_22, plans: PLAN_20, entries: [...november, ...december] });
+    await expectAvailable('2 000,00 €');
+
+    await press('My plan');
+    await type('Savings percentage', '50');
+    await press('Save plan');
+
+    await expectAvailable('2 000,00 €');
+    expect(savingsBlock().getByText(partialText('of 1 050 €'))).toBeOnTheScreen();
+  });
+
+  it('Currency: switching to US dollar shows the same carried money, 2,000.00, without converting it', async () => {
+    await startApp({ today: DEC_22, plans: PLAN_20, entries: [...november, ...december] });
+
+    await press('Settings');
+    await choose('US dollar');
+    await answerDialog('Change');
+    await act(async () => {
+      router.back();
+    });
+
+    await expectAvailable('$2,000.00');
+  });
+});
+
+describe('Trends are not changed by what is carried (035)', () => {
+  it('December Spent and Income on Trends show only December entries: 400,00 € and 2 100,00 €', async () => {
+    await startApp({ today: DEC_22, plans: PLAN_20, entries: [...november, ...december] });
+    await press(/^See trends/);
+
+    const decBar = (amount: RegExp) => screen.getByRole('button', { name: new RegExp(`^December 2026: ${amount.source}`) });
+    expect(decBar(/400,00.€/)).toBeOnTheScreen();
+    await choose('Income');
+    expect(decBar(/2.100,00.€/)).toBeOnTheScreen();
+    await choose('Saved');
+    expect(decBar(/0,00.€/)).toBeOnTheScreen();
   });
 });

@@ -23,6 +23,17 @@ describe('Keep my budget in my own currency: formats (FR-003)', () => {
     expect(flat(usd.formatCompact(123456))).toBe('$1,234.56');
   });
 
+  it('Negative amounts: Euro writes "-1 234,56 €" and US dollar "-$1,234.56", also in compact form', () => {
+    const eur = moneyFor('EUR');
+    const usd = moneyFor('USD');
+    expect(flat(eur.format(-123456))).toBe('-1 234,56 €');
+    expect(flat(eur.format(-5))).toBe('-0,05 €');
+    expect(flat(eur.formatCompact(-300000))).toBe('-3 000 €');
+    expect(flat(usd.format(-123456))).toBe('-$1,234.56');
+    expect(flat(usd.format(-5))).toBe('-$0.05');
+    expect(flat(usd.formatCompact(-300000))).toBe('-$3,000');
+  });
+
   it('Colombian peso: whole amounts have no decimals, "$ 1.234.567"', () => {
     const cop = moneyFor('COP');
     expect(flat(cop.format(123456700))).toBe('$ 1.234.567');

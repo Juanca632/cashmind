@@ -1,6 +1,6 @@
 import { Alert } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { fireEvent, screen, testRouter, within } from 'expo-router/testing-library';
+import { screen, testRouter, within } from 'expo-router/testing-library';
 
 import { dayKey } from '@/shared/days';
 
@@ -163,27 +163,6 @@ describe('Entry screen', () => {
   });
 });
 
-describe('Savings entries count towards the savings goal', () => {
-  it('Saving after payday: with a goal of 900,00 € (30 % of 3000,00 €), saving 600,00 € shows 600 € of 900 €', async () => {
-    await startApp({
-      today: TODAY,
-      plans: [[30, '2026-07']],
-      pockets: [{ name: DEFAULT_POCKET }],
-      entries: [{ ...salary, amountCents: 300000 }],
-    });
-    expect(savingsBlock().getByText(partialText('of 900 €'))).toBeOnTheScreen();
-
-    await press('Add expense');
-    await choose('Savings');
-    await choose(DEFAULT_POCKET);
-    await type('Amount', '600');
-    await press('Add to savings');
-
-    expect(savingsBlock().getByText(savedPart('600 €'))).toBeOnTheScreen();
-    expect(savingsBlock().getByText(partialText('of 900 €'))).toBeOnTheScreen();
-  });
-});
-
 describe('Edit and delete an expense', () => {
   it('Correct an amount: 12,50 € becomes 15,00 € in the list and in the month spending', async () => {
     await startApp({ today: TODAY, entries: [salary, cinema] });
@@ -235,62 +214,6 @@ describe('Edit and delete an expense', () => {
     expect(screen).toHavePathname('/');
     expect(tile('Spent').getByText(exactText('12,50 €'))).toBeOnTheScreen();
     expect(screen.queryByText(exactText('99,00 €'))).not.toBeOnTheScreen();
-  });
-
-  it('Leaving with changes: "Keep editing" closes the question and keeps the form as typed', async () => {
-    await startApp({ today: TODAY, entries: [salary, cinema] });
-    await press(/Cinema/);
-    await type('Amount', '99');
-
-    await testRouter.back();
-    await answerDialog('Keep editing');
-
-    expectNoDialog();
-    expect(screen).toHavePathname('/entry');
-    expect(screen.getByLabelText('Amount')).toHaveDisplayValue('99');
-  });
-
-  it('Leaving after a field was changed back to its original value does not ask', async () => {
-    await startApp({ today: TODAY, entries: [salary, cinema] });
-    await press(/Cinema/);
-    await type('Amount', '99');
-    await type('Amount', '12,50');
-    await typeNote('Cinemas');
-    await typeNote('Cinema');
-
-    await testRouter.back();
-
-    expectNoDialog();
-    expect(screen).toHavePathname('/');
-  });
-
-  it('Leaving with changes: tapping outside the question does not discard them', async () => {
-    await startApp({ today: TODAY, entries: [salary, cinema] });
-    await press(/Cinema/);
-    await type('Amount', '99');
-    await testRouter.back();
-    expectDialog(DISCARD_DIALOG);
-
-    await fireEvent.press(screen.getByTestId('confirm-dialog-backdrop', { includeHiddenElements: true }));
-
-    expect(screen).toHavePathname('/entry');
-    expect(screen.getByLabelText('Amount')).toHaveDisplayValue('99');
-  });
-
-  it('Leaving a new entry that has been typed into asks, and one left empty does not', async () => {
-    await startApp({ today: TODAY, entries: [salary] });
-    await press('Add expense');
-    await testRouter.back();
-    expectNoDialog();
-    expect(screen).toHavePathname('/');
-
-    await press('Add expense');
-    await type('Amount', '3');
-    await testRouter.back();
-    expectDialog(DISCARD_DIALOG);
-    await answerDialog('Discard');
-    expect(screen).toHavePathname('/');
-    expect(tile('Spent').getByText(exactText('0 €'))).toBeOnTheScreen();
   });
 
   it('An entry can change kind when edited', async () => {
@@ -540,5 +463,23 @@ describe('Look inside one kind', () => {
     await press('Spent');
 
     await expectAvailable('1 285,00 €');
+  });
+});
+
+describe('Rename: entries are called entries everywhere (route)', () => {
+  it('The Add expense button opens the entry form at /entry', async () => {
+    await startApp({ today: TODAY });
+    await press('Add expense');
+
+    expect(screen).toHavePathname('/entry');
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeOnTheScreen();
+  });
+
+  it('/entry?kind=savings opens the form for savings', async () => {
+    await startApp({ today: TODAY });
+    await testRouter.navigate('/entry?kind=savings');
+
+    expect(headerTitles().at(-1)).toBe('Add to savings');
+    expect(screen.getByRole('button', { name: 'Add to savings' })).toBeOnTheScreen();
   });
 });

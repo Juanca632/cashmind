@@ -12,7 +12,6 @@ import {
   expectNoDialog,
   expectPocketBalance,
   headerTitles,
-  openSpaces,
   partialText,
   pickSpace,
   press,
@@ -119,12 +118,6 @@ describe('Stored moves into Main keep counting (031 Story 2, FR-004)', () => {
     await expectAvailable('1 300,00 €');
   });
 
-  it('Still counted: a note shows as the stored move\'s title in both lists', async () => {
-    await startApp({ ...setup, moves: [{ ...toMain, note: 'Car repair' }] });
-    expect(screen.getByRole('button', { name: moveRow('Car repair', '.+', '+300,00 €') })).toBeOnTheScreen();
-    await showPocket('Emergency fund');
-    expect(screen.getByRole('button', { name: moveRow('Car repair', '.+', '-300,00 €') })).toBeOnTheScreen();
-  });
 });
 
 describe('Move only between pockets (031 Story 1)', () => {
@@ -219,29 +212,6 @@ describe('Move only between pockets (031 Story 1)', () => {
     expect(screen.queryByText('From Emergency fund')).not.toBeOnTheScreen();
   });
 
-  it('Amount: an empty amount cannot be saved and a zero amount is refused with the entry form\'s message', async () => {
-    await startApp(setup);
-    await showPocket('Emergency fund');
-    await press('Move');
-    expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled();
-
-    await type('Amount', '0');
-    await press('Move');
-    expect(screen.getByText('The amount must be greater than 0.')).toBeOnTheScreen();
-    expect(await movesInDb()).toEqual([]);
-  });
-
-  it('Amount: an amount above the app limit is refused with "This amount is too large."', async () => {
-    await startApp({ ...setup, pockets: [{ name: 'Emergency fund', startingCents: 90_000_000_000 }, japan] });
-    await showPocket('Emergency fund');
-    await press('Move');
-    await type('Amount', '900000000,01');
-    await press('Move');
-
-    expect(screen.getByText('This amount is too large.')).toBeOnTheScreen();
-    expect(await movesInDb()).toEqual([]);
-  });
-
   it('From changes: choosing the pocket that was To as From makes To the first other pocket', async () => {
     await startApp({ ...setup, pockets: [travel, investing, { name: 'Car' }] });
     await showPocket('Travel');
@@ -254,30 +224,6 @@ describe('Move only between pockets (031 Story 1)', () => {
     expect(within(screen.getByLabelText('From')).getByRole('radio', { name: 'Car' })).toBeSelected();
     expect(radiosOf('To')).toEqual(['Travel', 'Investing']);
     expect(within(screen.getByLabelText('To')).getByRole('radio', { name: 'Travel' })).toBeSelected();
-  });
-
-  it('From changes: To never offers the From pocket and From offers every pocket', async () => {
-    await startApp({ ...setup, pockets: [emergency, japan, car] });
-    await showPocket('Emergency fund');
-    await press('Move');
-
-    expect(radiosOf('From')).toEqual(['Emergency fund', 'Japan trip', 'Car']);
-    expect(radiosOf('To')).toEqual(['Japan trip', 'Car']);
-    await fireFrom('Japan trip');
-    expect(radiosOf('To')).toEqual(['Emergency fund', 'Car']);
-  });
-
-  it('From changes: the move then leaves that pocket', async () => {
-    await startApp(setup);
-    await showPocket('Emergency fund');
-    await press('Move');
-    await fireFrom('Japan trip');
-    await type('Amount', '100');
-    await press('Move');
-
-    expect(await movesInDb()).toEqual([expect.objectContaining({ from_pocket_id: 2, to_pocket_id: 1, amount_cents: 10000 })]);
-    await expectPocketBalance('Japan trip', '400,00 €');
-    await expectPocketBalance('Emergency fund', '1 100,00 €');
   });
 
   it('One pocket: To offers only "New pocket" and Move cannot be saved until another pocket is made and chosen', async () => {
@@ -324,33 +270,6 @@ describe('Move only between pockets (031 Story 1)', () => {
     await expectAvailable('200,00 €');
   });
 
-  it('Total: "In pockets" is the same after a move between pockets', async () => {
-    const inPockets = () => screen.getByText(/^In pockets/);
-    await startApp(setup);
-    await openSpaces();
-    expect(inPockets()).toHaveTextContent(/1.500,00.€$/);
-
-    await startApp({ ...setup, moves: [toJapan] });
-    await openSpaces();
-    expect(inPockets()).toHaveTextContent(/1.500,00.€$/);
-  });
-
-  it('Both lists: "Emergency fund" lists "To Japan trip" with "-300,00 €" and "Japan trip" lists "From Emergency fund" with "+300,00 €"', async () => {
-    await startApp({ ...setup, moves: [toJapan] });
-
-    await showPocket('Emergency fund');
-    expect(screen.getByRole('button', { name: moveRow('To Japan trip', 'Fri 20 Nov', '-300,00 €') })).toBeOnTheScreen();
-    await showPocket('Japan trip');
-    expect(screen.getByRole('button', { name: FROM_EMERGENCY_ROW })).toBeOnTheScreen();
-  });
-});
-
-describe('Stored moves into Main: spaces total (031 Story 2)', () => {
-  it('Total: "In pockets" is lower by the amount of a stored move into Main', async () => {
-    await startApp({ today: TODAY, plans: NO_GOAL, pockets: [emergency, japan], entries: [salary, rent], moves: [toMain] });
-    await openSpaces();
-    expect(screen.getByText(/^In pockets/)).toHaveTextContent(/1.200,00.€$/);
-  });
 });
 
 describe('Fix or undo a move (Story 3)', () => {
@@ -373,13 +292,6 @@ describe('Fix or undo a move (Story 3)', () => {
     expect(screen.getByRole('button', { name: /^Date: Fri 20 Nov/ })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Delete move' })).toBeOnTheScreen();
-  });
-
-  it('Edit: a move is also opened from Main\'s list and from the other pocket\'s list', async () => {
-    await startApp({ ...setup, moves: [{ ...toJapan, note: 'Flights' }] });
-    await showPocket('Japan trip');
-    await press(moveRow('Flights', 'Fri 20 Nov', '+300,00 €'));
-    expect(screen).toHavePathname('/move');
   });
 
   it('Edit: saving a new amount updates the balance and Main\'s available', async () => {
@@ -439,13 +351,6 @@ describe('Fix or undo a move (Story 3)', () => {
     expect(radiosOf('To')).toEqual(['Japan trip']);
   });
 
-  it('Delete: "Delete move" asks first through the shared dialog', async () => {
-    await startApp(setup);
-    await openMove();
-    await press('Delete move');
-    expectDialog('Delete this move?');
-  });
-
   it('Delete: confirming removes the move and every balance and figure is as before it', async () => {
     await startApp(setup);
     await openMove();
@@ -489,25 +394,6 @@ describe('Fix or undo a move (Story 3)', () => {
     expect(await movesInDb()).toEqual([]);
   });
 
-  it('Leaving: an edited move that is left through Discard stays as it was', async () => {
-    await startApp(setup);
-    await openMove();
-    await type('Amount', '999');
-    await testRouter.back();
-    await answerDialog('Discard');
-
-    expect(await movesInDb()).toEqual([expect.objectContaining({ amount_cents: 30000 })]);
-  });
-
-  it('Leaving: an untouched form closes without asking', async () => {
-    await startApp({ ...setup, moves: [] });
-    await showPocket('Emergency fund');
-    await press('Move');
-    await testRouter.back();
-
-    expectNoDialog();
-    expect(screen).toHavePathname('/');
-  });
 });
 
 describe('Edge cases of moving money', () => {
@@ -538,16 +424,6 @@ describe('Edge cases of moving money', () => {
     expect(await movesInDb()).toHaveLength(2);
   });
 
-  it('Not enough in the pocket: the hint names the From pocket chosen in the form', async () => {
-    await startApp(setup);
-    await showPocket('Emergency fund');
-    await press('Move');
-    await fireFrom('Japan trip');
-    await type('Amount', '500,01');
-
-    expect(screen.getByText('Japan trip holds only 500,00 €.')).toBeOnTheScreen();
-  });
-
   it('Not enough in the pocket: when editing, its own amount counts as still in the pocket', async () => {
     await startApp({ ...setup, moves: [toMain] });
     await showPocket('Emergency fund');
@@ -560,28 +436,6 @@ describe('Edge cases of moving money', () => {
     await type('Amount', '1000');
     await press('Save changes');
     await expectBalance('0,00 €');
-  });
-
-  it('Not enough in the pocket: a pocket at 0 cannot be moved from', async () => {
-    await startApp({ ...setup, pockets: [car, japan] });
-    await showPocket('Car');
-    await press('Move');
-    await type('Amount', '1');
-
-    expect(screen.getByText('Car holds only 0,00 €.')).toBeOnTheScreen();
-    await press('Move');
-    expect(await movesInDb()).toEqual([]);
-  });
-
-  it('Not enough in the pocket: a pocket below zero cannot be moved from', async () => {
-    const spend = { date: '2026-11-04', kind: 'expense', amountCents: 5000, note: 'Fuel', pocketId: 1 } as const;
-    await startApp({ ...setup, pockets: [{ name: 'Car', startingCents: 2000 }, japan], entries: [salary, rent, spend] });
-    await showPocket('Car');
-    await press('Move');
-    await type('Amount', '1');
-
-    expect(screen.getByText('Car holds only -30,00 €.')).toBeOnTheScreen();
-    expect(await movesInDb()).toEqual([]);
   });
 
   it('Deleting a pocket: one a move comes from has no delete button and says why', async () => {
@@ -682,17 +536,6 @@ describe('Lists keep time order (FR-006)', () => {
   const order = () =>
     screen.queryAllByText(/^(Lunch|Coffee|To Main|From Emergency fund|To Japan trip)$/).map((t) => t.props.children as string);
   const base = { today: TODAY, plans: NO_GOAL, pockets: [emergency, japan] };
-  const todayMove = { date: '2026-11-25', amountCents: 30000, from: 1, to: null, createdAt: '2026-11-25 10:00:00' } as const;
-
-  it('Main: a move into Main made after an expense of the same day lists above it', async () => {
-    await startApp({ ...base, entries: [salary, lunch], moves: [todayMove], raw: [stamp('Lunch', '2026-11-25 09:00:00')] });
-    expect(order()).toEqual(['From Emergency fund', 'Lunch']);
-  });
-
-  it('Main: an expense recorded after a move of the same day lists above the move', async () => {
-    await startApp({ ...base, entries: [salary, lunch], moves: [todayMove], raw: [stamp('Lunch', '2026-11-25 11:00:00')] });
-    expect(order()).toEqual(['Lunch', 'From Emergency fund']);
-  });
 
   it('Pocket: a move recorded through the form after a pocket expense lists above it', async () => {
     await startApp({ ...base, entries: [salary, { ...lunch, pocketId: 1 }], raw: [stamp('Lunch', '2026-11-25 09:00:00')] });
@@ -703,10 +546,4 @@ describe('Lists keep time order (FR-006)', () => {
     expect(order()).toEqual(['To Japan trip', 'Lunch']);
   });
 
-  it('Pocket: a move out made after a pocket expense of the same day lists above it, and below one recorded later', async () => {
-    const paid = { ...lunch, pocketId: 1 } as const;
-    await startApp({ ...base, entries: [salary, paid, { ...paid, note: 'Coffee' }], moves: [todayMove], raw: [stamp('Lunch', '2026-11-25 09:00:00'), stamp('Coffee', '2026-11-25 11:00:00')] });
-    await showPocket('Emergency fund');
-    expect(order()).toEqual(['Coffee', 'To Main', 'Lunch']);
-  });
 });

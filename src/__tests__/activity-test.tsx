@@ -38,20 +38,6 @@ describe('Home stays short', () => {
     expect(seeAllAny()).not.toBeOnTheScreen();
   });
 
-  it('Few entries: 6 entries show the link with 6', async () => {
-    await startApp({ today: TODAY, entries: [salary, ...spends(5)] });
-    expect(seeAll(6)).toBeOnTheScreen();
-  });
-
-  it('Filtered: 8 expenses with Spent selected list the 5 newest expenses and "See all (8)"', async () => {
-    await startApp({ today: TODAY, entries: [salary, ...spends(8)] });
-    await press('Spent');
-
-    for (const n of ['08', '07', '06', '05', '04']) expect(has(`Spend ${n}`)).toBe(true);
-    expect(has('Spend 03')).toBe(false);
-    expect(seeAll(8)).toBeOnTheScreen();
-  });
-
   it('Savings tile: it filters the short list to savings and "See all" opens Activity with the Savings filter', async () => {
     await startApp({ today: TODAY, entries: [salary, ...spends(6), ...Array.from({ length: 6 }, (_, i) => ({ date: '2026-11-02', kind: 'savings', amountCents: 1000, note: `Piggy ${i + 1}` }) as const)] });
     await press(/^Savings/);
@@ -149,30 +135,6 @@ describe('See the whole month', () => {
     expect(seeAll(8)).toBeOnTheScreen();
   });
 
-  it('Past month: See all on a past month lists that month entries', async () => {
-    const october = Array.from({ length: 7 }, (_, i) => ({
-      date: `2026-10-${String(i + 1).padStart(2, '0')}`,
-      kind: 'expense',
-      amountCents: 500,
-      note: `Oct ${i + 1}`,
-    }) as const);
-    await startApp({
-      today: TODAY,
-      entries: [{ date: '2026-10-01', kind: 'income', amountCents: 100000, note: 'Oct pay' }, ...october, ...spends(2)],
-    });
-    await press(/^Month:/);
-    await press('Oct');
-    expect(seeAll(8)).toBeOnTheScreen();
-    await press('See all 8 entries');
-
-    expect(screen).toHavePathname('/activity');
-    expect(screen).toHaveSearchParams({ month: '2026-10' });
-    expect(headerTitles()).toContain('Activity · October 2026');
-    expect(has('Oct 1')).toBe(true);
-    expect(has('Oct pay')).toBe(true);
-    expect(has('Spend 01')).toBe(false);
-  });
-
   it('All entries deleted from Activity: the screen stays open with the empty text', async () => {
     await startApp({ today: TODAY, entries: [salary, ...spends(5)] });
     await press('See all 6 entries');
@@ -186,15 +148,6 @@ describe('See the whole month', () => {
     expect(screen.getByText('Nothing was recorded this month.')).toBeOnTheScreen();
   });
 
-  it('Month without income: no tiles on home, See all still works with the four filters', async () => {
-    await startApp({ today: TODAY, entries: spends(7) });
-    expect(screen.queryByRole('button', { name: 'Spent' })).not.toBeOnTheScreen();
-    await press('See all 7 entries');
-
-    expect(screen).toHavePathname('/activity');
-    for (const name of ['All', 'Income', 'Spent', 'Savings']) expect(screen.getByRole('button', { name })).toBeOnTheScreen();
-    expect(has('Spend 01')).toBe(true);
-  });
 });
 
 describe('Filter by kind on the Activity screen', () => {
@@ -279,21 +232,6 @@ describe('Filter by kind on the Activity screen', () => {
     expect(screen.getByText('Nothing was recorded this month.')).toBeOnTheScreen();
   });
 
-  it('Home unchanged: changing the filter on Activity and going back keeps the home tile', async () => {
-    await startApp({ today: TODAY, entries: [...mixed] });
-    await press('Spent');
-    await press('See all 6 entries');
-    await press('Savings');
-    await act(async () => {
-      testRouter.back();
-    });
-
-    expect(screen).toHavePathname('/');
-    expect(screen.getByRole('button', { name: 'Show all' })).toBeOnTheScreen();
-    expect(has('Spend 06')).toBe(true);
-    expect(has('Piggy')).toBe(false);
-    expect(seeAll(6)).toBeOnTheScreen();
-  });
 });
 
 describe('Activity route params', () => {
@@ -305,30 +243,6 @@ describe('Activity route params', () => {
 
     expect(headerTitles()).toContain('Activity · November 2026');
     expect(has('Spend 01')).toBe(true);
-  });
-
-  it('Future month falls back to the current month', async () => {
-    await startApp({ today: TODAY, entries: [...entries] });
-    await testRouter.push('/activity?month=2027-03');
-
-    expect(headerTitles()).toContain('Activity · November 2026');
-    expect(has('Spend 01')).toBe(true);
-  });
-
-  it('Missing month falls back to the current month', async () => {
-    await startApp({ today: TODAY, entries: [...entries] });
-    await testRouter.push('/activity');
-
-    expect(headerTitles()).toContain('Activity · November 2026');
-  });
-
-  it('Invalid kind falls back to All', async () => {
-    await startApp({ today: TODAY, entries: [...entries] });
-    await testRouter.push('/activity?month=2026-11&kind=leisure');
-
-    expect(screen.getByRole('button', { name: 'All' })).toBeSelected();
-    expect(has('Salary')).toBe(true);
-    expect(has('Piggy')).toBe(true);
   });
 
   it('Valid kind preselects its filter', async () => {

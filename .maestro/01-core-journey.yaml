@@ -1,0 +1,127 @@
+appId: com.juancrestrepo.cashmind
+# Smoke: the main journey on the real database, keyboard, dialogs and back button, then a restart.
+# Specs 001, 002, 015, 018, 022, 025, 027, 028, 034, 035.
+# The entry form and the Move form are submitted WITH THE KEYBOARD STILL OPEN (no hideKeyboard):
+# the flow fails if the keyboard covers the submit button.
+---
+- runFlow: subflows/launch-clean.yaml
+- runFlow:
+    file: subflows/add-first-income.yaml
+    env:
+      AMOUNT: "2000"
+- takeScreenshot: home
+
+# A monthly expense, with a note, submitted with the keyboard open.
+- tapOn: "Add expense"
+- tapOn: "Housing"
+- tapOn: "Repeat every month"
+- tapOn: "Note (optional)"
+- inputText: "Rent"
+- tapOn: "Amount"
+- inputText: "900"
+- takeScreenshot: entry-form-keyboard
+- tapOn:
+    text: "Add expense"
+    index: 1
+- extendedWaitUntil:
+    visible: "My plan"
+    timeout: 10000
+# 2000 - 900 = 1 100,00 (the goal is not taken out).
+- assertVisible: ".*Available.*1.100,00.€.*"
+
+# Two pockets, each with a saving: 1 100 - 50 - 10 = 1 040,00.
+- runFlow:
+    file: subflows/save-to-new-pocket.yaml
+    env:
+      POCKET: "Rainy day"
+      AMOUNT: "50"
+- runFlow:
+    file: subflows/save-to-new-pocket.yaml
+    env:
+      POCKET: "Trip"
+      AMOUNT: "10"
+- assertVisible: ".*Available.*1.040,00.€.*"
+
+# Edit an amount, then delete an entry through the dialog (cancel once, confirm once).
+- runFlow:
+    file: subflows/add-entry.yaml
+    env:
+      KIND: Expense
+      CATEGORY: Other
+      AMOUNT: "30"
+      NOTE: "Pizza"
+      SUBMIT: "Add expense"
+- scrollUntilVisible:
+    element: "Pizza.*"
+- tapOn: "Pizza.*"
+- runFlow:
+    file: subflows/replace-text.yaml
+    env:
+      FIELD: "Amount"
+      VALUE: "45,00"
+- tapOn: "Save changes"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP
+# 1 040 - 45 = 995,00.
+- assertVisible: ".*Available.*995,00.€.*"
+- scrollUntilVisible:
+    element: "Pizza.*"
+- tapOn: "Pizza.*"
+- tapOn: "Delete"
+- assertVisible: "Delete this entry?"
+- tapOn: "Cancel"
+- assertNotVisible: "Delete this entry?"
+- tapOn: "Delete"
+- assertVisible: "Delete this entry?"
+- tapOn: "Delete"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP
+- assertNotVisible: "Pizza.*"
+- assertVisible: ".*Available.*1.040,00.€.*"
+
+# Move 20 from "Rainy day" to "Trip", with the keyboard open.
+- tapOn: "Space: Main, change"
+- tapOn: "Rainy day.*"
+- tapOn: "Move"
+- assertVisible: "Move money"
+- tapOn: "Trip"
+- tapOn: "Amount"
+- inputText: "20"
+- takeScreenshot: move-screen
+- tapOn: "Move"
+- extendedWaitUntil:
+    visible: "My plan"
+    timeout: 10000
+# Back to Main: a move between pockets changes no Main figure.
+- runFlow: subflows/show-main.yaml
+- assertVisible: ".*Available.*1.040,00.€.*"
+
+# Restart without clearing the data.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "My plan"
+    timeout: 15000
+- assertVisible: ".*Available.*1.040,00.€.*"
+- scrollUntilVisible:
+    element: "Rent.*recorded by a repeat"
+- assertVisible: "Rent.*recorded by a repeat"
+- scrollUntilVisible:
+    element: "Space: Main, change"
+    direction: UP
+# The pockets survived with the move applied: 50 - 20 and 10 + 20. Back closes the sheet.
+- tapOn: "Space: Main, change"
+- assertVisible: "Rainy day.*30,00.€.*"
+- assertVisible: "Trip.*30,00.€.*"
+- assertVisible: ".*In pockets.*60,00.€.*"
+- back
+- assertVisible: "My plan"
+- tapOn: "My plan"
+- scrollUntilVisible:
+    element: "Every month"
+- assertVisible: "Rent.*900,00.€.*every month"
+- assertVisible: "Fixed costs.*900,00.€ a month"
+- takeScreenshot: my-plan
