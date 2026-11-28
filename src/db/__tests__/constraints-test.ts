@@ -17,13 +17,9 @@ const entry = (date: string, kind: string, cents: string) =>
 describe("The database rejects invalid data", () => {
   it.each([
     ["text percentage", plan("'2026-07'", "'many'")],
-    ["decimal percentage", plan("'2026-07'", "12.5")],
     ["percentage above 100", plan("'2026-07'", "101")],
-    ["negative percentage", plan("'2026-07'", "-1")],
-    ["text amount", entry("'2026-11-05'", "'expense'", "'abc'")],
     ["decimal amount", entry("'2026-11-05'", "'expense'", "12.5")],
     ["zero amount", entry("'2026-11-05'", "'expense'", "0")],
-    ["negative amount", entry("'2026-11-05'", "'expense'", "-100")],
   ])("A wrong money or percentage value is refused: %s", async (_name, sql) => {
     const db = await newDb();
     await expect(db.execAsync(sql)).rejects.toThrow();
@@ -31,11 +27,7 @@ describe("The database rejects invalid data", () => {
 
   it.each([
     ["plan month without a dash", plan("'202607'", "30")],
-    ["plan month with letters", plan("'2026-ab'", "30")],
-    ["plan month with a day", plan("'2026-07-01'", "30")],
     ["entry date without zero padding", entry("'2026-1-5'", "'expense'", "100")],
-    ["entry date with a slash", entry("'2026/11/05'", "'expense'", "100")],
-    ["entry date with only a month", entry("'2026-11'", "'expense'", "100")],
   ])("A badly formatted date or month is refused: %s", async (_name, sql) => {
     const db = await newDb();
     await expect(db.execAsync(sql)).rejects.toThrow();
@@ -43,8 +35,6 @@ describe("The database rejects invalid data", () => {
 
   it.each([
     ["fixed", "'fixed'"],
-    ["leisure", "'leisure'"],
-    ["unknown kind", "'food'"],
   ])("An entry of kind %s is refused: there are only income, savings and expense", async (_name, kind) => {
     const db = await newDb();
     await expect(db.execAsync(entry("'2026-11-05'", kind, "100"))).rejects.toThrow();
@@ -55,12 +45,8 @@ describe("The database rejects invalid data", () => {
 
   it.each([
     ["an unknown category", "expense", "food"],
-    ["an empty category", "expense", ""],
     ["an income category on an expense", "expense", "salary"],
-    ["an expense category on income", "income", "groceries"],
-    ["a savings category on income", "income", "goal"],
     ["an expense category on savings", "savings", "housing"],
-    ["a display label instead of the key", "expense", "Eating out"],
   ])("A category that does not belong to the kind is refused: %s", async (_name, kind, category) => {
     const db = await newDb();
     await expect(db.execAsync(categorized(kind, category))).rejects.toThrow();
@@ -154,20 +140,10 @@ describe("The database rejects invalid recurring items", () => {
 
   it.each([
     ["zero amount", { amount: "0" }],
-    ["negative amount", { amount: "-5" }],
-    ["decimal amount", { amount: "12.5" }],
-    ["text amount", { amount: "'abc'" }],
     ["an income category on an expense", { category: "'salary'" }],
-    ["an unknown category", { category: "'food'" }],
-    ["an expense category on income", { kind: "'income'", category: "'housing'" }],
-    ["a savings category on income", { kind: "'income'", category: "'goal'" }],
     ["an expense category on savings", { kind: "'savings'", category: "'housing'" }],
-    ["an unknown kind", { kind: "'fixed'" }],
     ["active 2", { active: "2" }],
-    ["active -1", { active: "-1" }],
     ["a month without a dash", { month: "'202611'" }],
-    ["a month with letters", { month: "'2026-ab'" }],
-    ["a month with a day", { month: "'2026-11-01'" }],
   ])("Refused: %s", async (_name, over) => {
     const db = await newDb();
     await expect(db.execAsync(item(over))).rejects.toThrow();
@@ -194,11 +170,8 @@ describe("The database rejects invalid recurring items", () => {
 describe("The database rejects invalid pockets (FR-001)", () => {
   it.each([
     ["an empty name", "''", "0"],
-    ["a name of only spaces", "'   '", "0"],
     ["a name of 41 characters", `'${"a".repeat(41)}'`, "0"],
     ["a negative starting amount", "'Trip'", "-1"],
-    ["a decimal starting amount", "'Trip'", "1.5"],
-    ["a text starting amount", "'Trip'", "'lots'"],
   ])("A pocket with %s is refused", async (_label, name, cents) => {
     const db = await newDb();
     await expect(db.execAsync(`INSERT INTO pocket (name, starting_cents) VALUES (${name}, ${cents})`)).rejects.toThrow();

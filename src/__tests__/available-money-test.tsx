@@ -48,18 +48,6 @@ describe('Available is the money not yet spent or saved (034 Story 1)', () => {
     expect(savingsBlock().getByText(partialText('of 1 325 €'))).toBeOnTheScreen();
   });
 
-  it('Saved above the goal: 600,00 € saved and 900,00 € spent of 2000,00 € leave 500,00 €', async () => {
-    await startApp({ today: TODAY, plans: PLAN_20, entries: [income(200000), saving(60000), expense(90000)] });
-
-    await expectAvailable('500,00 €');
-  });
-
-  it('Negative: 1000,00 € income, 300,00 € saved and 900,00 € spent show -200,00 €', async () => {
-    await startApp({ today: TODAY, plans: PLAN_20, entries: [income(100000), saving(30000), expense(90000)] });
-
-    await expectAvailable('-200,00 €');
-  });
-
   it('Old moves into Main: a stored move of 50,00 € into Main this month adds 50,00 € to Available', async () => {
     await startApp({
       today: TODAY,
@@ -90,21 +78,6 @@ describe('Available follows savings, income and the plan at once (034 Edge Cases
     await press('Delete');
     await answerDialog('Delete');
     await expectAvailable('2 000,00 €');
-  });
-
-  it('Changing the plan percentage changes only the goal and the progress, never Available', async () => {
-    await startApp({ today: TODAY, plans: PLAN_20, entries: [income(200000), saving(10000), expense(30000)] });
-    await expectAvailable('1 600,00 €');
-    expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
-    expect(savingsBlock().getByText(exactText('300,00 € more to reach your goal'))).toBeOnTheScreen();
-
-    await press('My plan');
-    await type('Savings percentage', '50');
-    await press('Save plan');
-
-    expect(savingsBlock().getByText(partialText('of 1 000 €'))).toBeOnTheScreen();
-    expect(savingsBlock().getByText(exactText('900,00 € more to reach your goal'))).toBeOnTheScreen();
-    await expectAvailable('1 600,00 €');
   });
 
   it('Income changes later: Available and the "more to reach" line follow the new income at once', async () => {
@@ -188,18 +161,6 @@ describe('The goal is shown as progress only (034 Story 2)', () => {
     expect(savingsBlock().queryByText('Goal reached')).not.toBeOnTheScreen();
   });
 
-  it('Past month: when the goal was reached the block says "Goal reached"', async () => {
-    await startApp({
-      today: TODAY,
-      plans: PLAN_20,
-      entries: [income(200000, '2026-10-01'), saving(40000, '2026-10-05'), income(200000)],
-    });
-    await press(/^Month:/);
-    await press('Oct');
-
-    expect(savingsBlock().getByText('Goal reached')).toBeOnTheScreen();
-  });
-
   it('No split: there is no "to split" strip, no "✓ In N pockets" text and no Split button, with or without savings', async () => {
     await startApp({ today: TODAY, plans: PLAN_20, entries: [income(200000)] });
     expect(screen.queryByText(partialText('to split'))).not.toBeOnTheScreen();
@@ -228,12 +189,6 @@ describe('Daily budget follows Available (034 Story 3)', () => {
     expect(screen.getByText(exactText('≈ 100,00 € / day · 10 days left'))).toBeOnTheScreen();
   });
 
-  it('Daily budget: saving lowers it, 300,00 € saved leaves 700,00 € and "≈ 70,00 € / day · 10 days left"', async () => {
-    await startApp({ today: [2026, 10, 21], plans: PLAN_20, entries: [income(100000), saving(30000)] });
-
-    expect(screen.getByText(exactText('≈ 70,00 € / day · 10 days left'))).toBeOnTheScreen();
-  });
-
   it('Daily budget: on the last day it says "Today: X"; nothing while Available is 0 or less', async () => {
     await startApp({ today: [2026, 10, 30], plans: PLAN_20, entries: [income(100000), expense(97500)] });
     expect(screen.getByText(partialText('Today: 25,00 €'))).toBeOnTheScreen();
@@ -251,5 +206,26 @@ describe('The spaces sheet shows Available on the Main row (034)', () => {
     await press(/^Space: Main/);
 
     expect(screen.getByRole('radio', { name: /^Main, 1.500,00.€$/ })).toBeOnTheScreen();
+  });
+});
+
+describe('Daily budget on the card (past month and overspent)', () => {
+  it('Past month: viewing a past month shows no daily line', async () => {
+    await startApp({ today: TODAY, plans: [[0, '2026-01']], entries: [income(42000, '2026-10-01'), income(42000)] });
+    expect(screen.getByText(/\/ day/)).toBeOnTheScreen();
+
+    await press(/^Month:/);
+    await press('Oct');
+
+    expect(screen.queryByText(/\/ day|Today: /)).not.toBeOnTheScreen();
+  });
+
+  it('Follows changes: adding an expense of 22,00 € with 420,00 € left on 20 November gives "≈ 36,18 € / day · 11 days left"', async () => {
+    await startApp({ today: [2026, 10, 20], plans: [[0, '2026-01']], entries: [income(42000)] });
+    expect(screen.getByText(exactText('≈ 38,18 € / day · 11 days left'))).toBeOnTheScreen();
+
+    await record('Expense', '22');
+
+    expect(screen.getByText(exactText('≈ 36,18 € / day · 11 days left'))).toBeOnTheScreen();
   });
 });

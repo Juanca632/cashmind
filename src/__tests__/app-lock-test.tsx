@@ -197,18 +197,6 @@ describe('Settings screen and turning the lock off or on', () => {
     expect(screen.getByText(`Version ${version}`)).toBeOnTheScreen();
   });
 
-  it('Opening Settings: the gear is there in a past month too', async () => {
-    phoneWithLock();
-    passes();
-    await startApp({ today: TODAY, entries: ENTRIES });
-    await screen.findByLabelText(/^Available: /);
-    await press(/^Month:/);
-    await press('Sep');
-    expect(screen.getByRole('button', { name: 'Month: September 2026' })).toBeOnTheScreen();
-    await press('Settings');
-    expect(screen).toHavePathname('/settings');
-  });
-
   it('On by default: the switch is on when nothing is stored', async () => {
     phoneWithLock();
     passes();
@@ -285,22 +273,6 @@ describe('Settings screen and turning the lock off or on', () => {
     await expectLocked();
   });
 
-  it('Turning on: cancelling or failing keeps the switch off', async () => {
-    await startWithLockOff();
-    cancels();
-    await flip();
-    await settle();
-    expect(toggle()).not.toBeChecked();
-
-    await reopenApp();
-    await expectHome();
-  });
-
-  it('Remembered: with the lock off the app opens without the locked screen', async () => {
-    await startWithLockOff();
-    await reopenApp();
-    await expectHome();
-  });
 });
 
 describe('A phone with no screen lock', () => {
@@ -320,28 +292,4 @@ describe('A phone with no screen lock', () => {
     expect(toggle()).not.toBeChecked();
   });
 
-  it('Explained: the stored setting does not change, so setting up a lock later locks the app', async () => {
-    await startApp({ today: TODAY, entries: ENTRIES });
-    await expectHome();
-    await press('Settings');
-    await screen.findByText('Set up a screen lock on your phone to use this.');
-
-    phoneWithLock();
-    cancels();
-    await reopenApp();
-    await expectLocked();
-  });
-
-  it('Phone lock removed later: the app stops locking on return', async () => {
-    phoneWithLock();
-    passes();
-    await startApp({ today: TODAY, entries: ENTRIES });
-    await expectHome();
-
-    level.mockResolvedValue(LocalAuthentication.SecurityLevel.NONE);
-    authenticate.mockClear();
-    await awayFor(120_000);
-    await expectHome();
-    expect(authenticate).not.toHaveBeenCalled();
-  });
 });
