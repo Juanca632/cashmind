@@ -7,7 +7,7 @@ All data stays on the device: no account, no bank access, no backend. The only c
 ## Features
 
 - **Entries:** record, edit and delete income, savings and expenses, with an amount, an optional note and a date (picked from Android's calendar), in any month up to today. Income and expenses have a category; savings go into a pocket. All of a month's entries are on the Activity screen.
-- **Pockets:** name a pocket for each thing you save for (a trip, emergencies), with an emoji, a colour and what you had saved before the app. Save into it, spend from it, or move money out of it to the month or to another pocket. Each pocket shows its balance, a chart of how it moved this month, what was spent from it by category, and its activity.
+- **Pockets:** name a pocket for each thing you save for (a trip, emergencies), with an emoji, a color and what you had saved before the app. Save into it, spend from it, or move money out of it to the month or to another pocket. Each pocket shows its balance, a chart of how it moved this month, what was spent from it by category, and its activity.
 - **Spaces:** home shows one space at a time, "Main" (the month's money) or a pocket, picked from the selector under the balance card.
 - **Repeat every month:** mark rent, salary or a subscription once; it is recorded on the 1st of every new month. My plan lists them under "Every month" with the month's fixed costs.
 - **Plan:** one savings percentage of each month's income (20 % by default). Changing it applies from the current month; past months keep theirs.

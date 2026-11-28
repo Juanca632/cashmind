@@ -175,7 +175,7 @@ function EntryForm({
     if (!entry) return;
     ask({
       title: 'Delete this entry?',
-      message: 'This cannot be undone.',
+      message: "This can't be undone.",
       cancel: 'Cancel',
       confirm: 'Delete',
       onConfirm: () => submit(() => deleteEntry(db, entry.id), 'delete'),

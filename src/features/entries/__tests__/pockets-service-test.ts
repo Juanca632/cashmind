@@ -247,7 +247,7 @@ describe('Recognise each pocket (027 Story 3)', () => {
   it('an emoji of more than 8 characters or an unknown colour is refused and nothing is saved', async () => {
     const db = await newDb();
     expect(await addPocket(db, { name: 'Car', startingCents: 0, emoji: '123456789', color: 'blue' })).toEqual({ ok: false, kind: 'invalid', message: 'Use one emoji.' });
-    expect(await addPocket(db, { name: 'Car', startingCents: 0, emoji: '', color: 'red' as never })).toEqual({ ok: false, kind: 'invalid', message: 'Pick a colour.' });
+    expect(await addPocket(db, { name: 'Car', startingCents: 0, emoji: '', color: 'red' as never })).toEqual({ ok: false, kind: 'invalid', message: 'Pick a color.' });
     expect(await pockets(db)).toEqual([]);
   });
 });

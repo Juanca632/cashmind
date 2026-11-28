@@ -248,6 +248,8 @@ describe('See what a pocket spent, and when it runs out', () => {
     await press(/^Spent, /);
     expect(screen.getByRole('button', { name: /^Spent, / })).toBeSelected();
     expect(listed()).toEqual(['Snack', 'Train', 'Dinner']);
+    expect(screen.getByText(/^Activity/)).toBeOnTheScreen();
+    expect(screen.queryByText(/^Spent ·/)).not.toBeOnTheScreen();
     await press(/^Spent, /);
     expect(screen.getByRole('button', { name: /^Spent, / })).not.toBeSelected();
     expect(listed()).toEqual(['Snack', 'Train', 'Dinner', 'Bonus']);

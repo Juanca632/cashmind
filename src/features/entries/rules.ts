@@ -285,7 +285,7 @@ export function pocketErrorMessage(error: PocketError): string {
     case 'pocket-emoji':
       return 'Use one emoji.';
     case 'pocket-color':
-      return 'Pick a colour.';
+      return 'Pick a color.';
   }
 }
 
