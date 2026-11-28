@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Add a Settings screen, opened from a gear icon on the home screen. It holds a "Lock with fingerprint" switch (Security section) and shows the app version (About section). App lock: ON by default. When on, the app asks the user to unlock with the phone's own authentication (fingerprint, face, or the phone's PIN/pattern/password as fallback) when the app opens from scratch and when it comes back to the foreground after more than 1 minute in the background; returning within 1 minute does not ask. While locked, no financial data is visible; a locked screen shows an "Unlock" button to retry after cancel or failure. If the phone has no screen lock or biometrics set up, the app does not lock and the Settings switch is disabled with a hint to set up a screen lock on the phone. Turning the switch off asks for authentication first; turning it on asks once to confirm it works. The setting is stored on the device in a new small `setting` table (new migration that only adds the table, keeps all user data). No login, no accounts, no backend, no database encryption. Out of scope: configurable lock timeout, currency selection (next feature 024), daily reminder, any other settings."
 

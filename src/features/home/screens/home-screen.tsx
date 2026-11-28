@@ -185,29 +185,29 @@ function HomeMonth({ today }: { today: Date }) {
         </View>
 
         <HeroCard overspent={overspent}>
-            {/* Available always shows, carried money included; a month with no income yet asks for it. */}
-            <View style={styles.hero}>
-              <HeroFigure
-                label="Available"
-                cents={summary.available}
-                countKey={month}
-                detail={hasIncome ? dailyText(dailyAllowance(summary.available, today, month), money) : "Add this month's income"}
-              />
-              {hasIncome ? null : (
-                <View style={styles.cardActions}>
-                  <Pill variant="hero" label="Add income" onPress={() => openNewEntry('income')} />
-                  {previousIncome.data !== null ? (
-                    <Pill
-                      variant="hero"
-                      label={`Repeat ${money.formatCompact(previousIncome.data)}`}
-                      accessibilityLabel="Repeat last income"
-                      disabled={repeatedKey === repeatKey}
-                      onPress={() => repeatIncome(previousIncome.data as number)}
-                    />
-                  ) : null}
-                </View>
-              )}
-            </View>
+          {/* Available always shows, carried money included; a month with no income yet asks for it. */}
+          <View style={styles.hero}>
+            <HeroFigure
+              label="Available"
+              cents={summary.available}
+              countKey={month}
+              detail={hasIncome ? dailyText(dailyAllowance(summary.available, today, month), money) : "Add this month's income"}
+            />
+            {hasIncome ? null : (
+              <View style={styles.cardActions}>
+                <Pill variant="hero" label="Add income" onPress={() => openNewEntry('income')} />
+                {previousIncome.data !== null ? (
+                  <Pill
+                    variant="hero"
+                    label={`Repeat ${money.formatCompact(previousIncome.data)}`}
+                    accessibilityLabel="Repeat last income"
+                    disabled={repeatedKey === repeatKey}
+                    onPress={() => repeatIncome(previousIncome.data as number)}
+                  />
+                ) : null}
+              </View>
+            )}
+          </View>
         </HeroCard>
         {/* Under the figure it changes, as Revolut switches accounts under the balance (specs/027-spaces). */}
         <SpaceSelector pocket={null} />

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Move money out of a pocket, into Main or into another pocket, like taking money out of a "bolsillo" in a banking app. In a pocket's space a third action "Move" opens a move form: From (that pocket, can be changed), To (Main or another pocket), amount, date and an optional note. Main → pocket stays a saving. Pocket → pocket changes no month figure. Pocket → Main gives the move's month that much more left to spend, without being income or negative savings. A move cannot take more than the pocket holds. Moves show in the lists of both sides and can be edited or deleted. A pocket with moves cannot be deleted. A new `move` table (migration 11, approved by the developer). Out of scope: the month-end "save what is left" prompt, moving from Main through the move form, repeating moves, moves in Trends."
 

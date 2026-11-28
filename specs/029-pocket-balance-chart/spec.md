@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "In each pocket, a small chart like the spending pace chart, showing how the pocket's money moved this month: how it went up and down."
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Pockets are only savings. Money leaves a pocket only by spending from it or by moving it to another pocket; it never goes back to Main. Moves into Main made before stay as they are."
 

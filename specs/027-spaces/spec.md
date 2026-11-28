@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-25
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Home becomes the one screen for every space, like Revolut: "This month" and each pocket. A selector button under the top row names the current space ("This month ▾", "✈️ Japan trip ▾") and opens a sheet that lists every space with its figure, plus "New pocket". A pocket shown on home reuses home's parts: the hero card with its big figure (the balance, in the pocket's colour), "Save into" and "Spend from" actions, Saved and Spent tiles that filter the list, the activity card and the split by category. Each pocket has an optional emoji and one colour from a fixed palette, shown wherever it appears. The separate My pockets and pocket screens and the "See pockets ›" link go away. Out of scope: goals per pocket, moving money between pockets, reordering pockets, a draggable sheet."
 
