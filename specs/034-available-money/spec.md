@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft
+**Status**: Implemented. Later changed: the Savings block filters home's list like the income and spent tiles (001 FR-009), so it is tappable again.
 
 **Input**: User description: "Replace the savings reservation with one rule. The main home figure is renamed from 'Left to spend' to 'Available' and is Income − Spent − Saved (money actually put into pockets this month); the savings goal is no longer subtracted. The goal stays only as progress in the Savings block. Remove the 'X to split' card and the Split screen entirely (saving is done with the normal Save action). Daily budget and pace are computed from Available."
 
@@ -35,7 +35,7 @@ Today the goal is taken out of left to spend before it is saved, so money the us
 
 **Acceptance Scenarios**:
 
-1. *Below the goal*: **Given** 1300,00 € saved of a 1325,00 € goal, **Then** the Savings block shows "Savings" and "1300 € of 1325 €", a bar almost full, and a soft line "25,00 € more to reach your goal"; it has no button and nothing happens when tapped
+1. *Below the goal*: **Given** 1300,00 € saved of a 1325,00 € goal, **Then** the Savings block shows "Savings" and "1300 € of 1325 €", a bar almost full, and a soft line "25,00 € more to reach your goal" (tapping it filters home's list, see 001 FR-009)
 2. *Reached*: **Given** saved is 1325,00 € or more, **Then** the bar is full and the line says "Goal reached"
 3. *No goal*: **Given** a 0 % plan, **Then** the block shows what was saved and "No goal", without a bar or line
 4. *Past month*: in a past month the block shows saved of goal and the bar, and "Goal reached" or nothing (no "more to reach" line)
@@ -64,7 +64,7 @@ Today the goal is taken out of left to spend before it is saved, so money the us
 ## Requirements *(mandatory)*
 
 - **FR-001** (Available): When the selected month has income, home's hero card SHALL be titled "Available" and show income + money moved into Main from pockets − expenses − the month's savings. It can be negative; the card is red below 0 and green otherwise. The goal SHALL NOT be subtracted.
-- **FR-002** (Goal progress): The Savings block SHALL show saved of goal with a bar filled to saved ÷ goal (full at most) and, in the current month, "<goal − saved> more to reach your goal" while saved is below the goal, or "Goal reached" once it reaches it (past months: "Goal reached" or no line). With a 0 % plan it shows what was saved and "No goal". The block is not tappable.
+- **FR-002** (Goal progress): The Savings block SHALL show saved of goal with a bar filled to saved ÷ goal (full at most) and, in the current month, "<goal − saved> more to reach your goal" while saved is below the goal, or "Goal reached" once it reaches it (past months: "Goal reached" or no line). With a 0 % plan it shows what was saved and "No goal". Tapping it filters home's list like the tiles (001 FR-009).
 - **FR-003** (No split): The "to split" strip, "✓ In N pockets" and the Split screen SHALL be removed.
 - **FR-004** (Daily budget and pace): The daily budget SHALL be Available ÷ days left (today included), rounded down to the cent or whole peso, shown only while Available is above 0. The Spending pace line SHALL end at income + moves into Main − the month's savings.
 - **FR-005** (Baseline specs): `specs/002-income-plan` (Purpose, User Story 3, FR-004, and "left to spend" wording) and `specs/001-expenses` FR-011 and FR-013 (no split) MUST be updated, and the README's "Left to spend" and "Daily budget" lines. `specs/030-split-savings` is marked as superseded by 034 for its Savings block strip and Split screen (its removal of repeating savings stays).

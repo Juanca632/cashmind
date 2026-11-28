@@ -1,4 +1,4 @@
-import { fireEvent, screen } from 'expo-router/testing-library';
+import { screen } from 'expo-router/testing-library';
 
 import {
   DEFAULT_POCKET,
@@ -132,16 +132,16 @@ describe('The goal is shown as progress only (034 Story 2)', () => {
     expect(savingsBlock().queryByText('Goal reached')).not.toBeOnTheScreen();
   });
 
-  it('Below the goal: the block has no button and nothing happens when tapped', async () => {
-    await startApp({ today: TODAY, plans: PLAN_20, entries: [income(662500), saving(130000)] });
+  it('Below the goal: the block is a button; tapping it filters home to savings and leaves the figures alone', async () => {
+    await startApp({ today: TODAY, plans: PLAN_20, entries: [income(662500), saving(130000), expense(1500, '2026-11-03', 'Dinner')] });
 
-    expect(screen.queryByRole('button', { name: /Savings/ })).not.toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText('Savings'));
-    await fireEvent.press(screen.getByText(exactText('25,00 € more to reach your goal')));
+    expect(screen.getByRole('button', { name: /Savings/ })).toBeOnTheScreen();
+    await press(/Savings/);
 
     expect(screen).toHavePathname('/');
+    expect(screen.getByText('Piggy bank')).toBeOnTheScreen();
+    expect(screen.queryByText('Dinner')).not.toBeOnTheScreen();
     expect(screen.getByText(exactText('25,00 € more to reach your goal'))).toBeOnTheScreen();
-    await expectAvailable('5 325,00 €');
   });
 
   it.each([132500, 150000])('Reached: %i cents saved of a 1325,00 € goal say "Goal reached" and no "more to reach" line', async (cents) => {
@@ -149,7 +149,7 @@ describe('The goal is shown as progress only (034 Story 2)', () => {
 
     expect(savingsBlock().getByText('Goal reached')).toBeOnTheScreen();
     expect(savingsBlock().queryByText(partialText('more to reach your goal'))).not.toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: /Savings/ })).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Savings/ })).toBeOnTheScreen();
   });
 
   it('Progress line: saving the missing 25,00 € turns the line into "Goal reached"', async () => {

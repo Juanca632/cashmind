@@ -458,6 +458,7 @@ describe('Look inside one kind', () => {
   it.each([
     ['Spent', 'Dinner', ['Pay', 'Piggy bank']],
     ['Income', 'Pay', ['Piggy bank', 'Dinner']],
+    [/^Savings/, 'Piggy bank', ['Pay', 'Dinner']],
   ])('Tapping %s lists only %s, and "Show all" brings back the full list', async (name, shown, hidden) => {
     await startApp({ today: TODAY, entries: [...everyKind] });
     expect(screen.getByText('Pay')).toBeOnTheScreen();
@@ -492,6 +493,32 @@ describe('Look inside one kind', () => {
 
     expect(screen.getByText('Added inside')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Show all' })).toBeOnTheScreen();
+  });
+
+  it('Savings block: it is titled "Savings", shows no "By category", tapping it again returns to the full list, and Add adds a saving', async () => {
+    await startApp({ today: TODAY, entries: [...everyKind] });
+    expect(screen.getByRole('button', { name: /^Savings/ })).not.toBeSelected();
+
+    await press(/^Savings/);
+    expect(screen.getByRole('button', { name: /^Savings/ })).toBeSelected();
+    expect(screen.getAllByText('Savings').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('By category')).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeOnTheScreen();
+
+    await press(/^Savings/);
+    expect(screen.queryByRole('button', { name: 'Show all' })).not.toBeOnTheScreen();
+    for (const note of ['Pay', 'Piggy bank', 'Dinner']) expect(screen.getByText(note)).toBeOnTheScreen();
+
+    await press(/^Savings/);
+    await press('Add to savings');
+    expect(screen.getByRole('radio', { name: 'Savings' })).toBeSelected();
+    await choose(DEFAULT_POCKET);
+    await type('Amount', '1');
+    await typeNote('Added saving');
+    await press('Add to savings');
+
+    expect(screen.getByText('Added saving')).toBeOnTheScreen();
+    expect(screen.queryByText('Dinner')).not.toBeOnTheScreen();
   });
 
   it('With no tile selected Add adds an expense', async () => {
