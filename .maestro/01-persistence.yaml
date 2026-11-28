@@ -35,8 +35,8 @@ appId: com.juancrestrepo.cashmind
 - extendedWaitUntil:
     visible: "My plan"
     timeout: 10000
-# 2000 - 12,50 - max(400, 50) = 1 587,50.
-- assertVisible: ".*Left to spend.*1.587,50.€.*"
+# 2000 - 12,50 - 50 = 1 937,50 (the 400 goal is not taken out).
+- assertVisible: ".*Available.*1.937,50.€.*"
 # Restart without clearing the data.
 - stopApp
 - launchApp:
@@ -44,11 +44,20 @@ appId: com.juancrestrepo.cashmind
 - extendedWaitUntil:
     visible: "My plan"
     timeout: 15000
-- assertVisible: "Cinema.*"
-- assertVisible: "Piggy bank.*"
 - assertVisible: ".*12,50.€.*"
 - assertVisible: ".*of 400.€.*"
-- assertVisible: ".*Left to spend.*1.587,50.€.*"
+- assertVisible: ".*Available.*1.937,50.€.*"
+# The Activity rows are below the first screen (the Savings block made home taller): scroll to them.
+- scrollUntilVisible:
+    element: "Cinema.*"
+- assertVisible: "Cinema.*"
+- scrollUntilVisible:
+    element: "Piggy bank.*"
+- assertVisible: "Piggy bank.*"
+# Back to the top, where the space chip is.
+- scrollUntilVisible:
+    element: "Space: Main, change"
+    direction: UP
 # The pocket survived too: the spaces sheet lists it with its balance (027). Back closes the sheet.
 - tapOn: "Space: Main, change"
 - assertVisible: "Rainy day.*50,00.€.*"

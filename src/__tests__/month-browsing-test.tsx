@@ -258,7 +258,7 @@ describe('Removed screens', () => {
 
     expect(screen.getByText('Page could not be found.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Save plan' })).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
   });
 });
 

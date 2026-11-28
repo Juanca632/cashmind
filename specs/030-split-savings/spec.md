@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-26
 
-**Status**: Draft
+**Status**: Superseded in part by 034-available-money: the goal is no longer reserved, and the "to split" strip and the Split screen were removed (User Stories 1 and 2). The removal of repeating savings (User Story 3) still applies.
 
 **Input**: User description: "Give the month's savings goal a clear place. A card on home says how much of the goal is still to split into pockets, and one screen splits it across the pockets, pre-filled like last month. Repeating savings are removed: this screen is how the month's savings are made."
 

@@ -8,7 +8,7 @@ import {
   exactText,
   expectBalance,
   expectDialog,
-  expectLeftToSpend,
+  expectAvailable,
   expectNoDialog,
   expectPocketBalance,
   headerTitles,
@@ -120,9 +120,9 @@ describe('Create my pockets, with what I already have', () => {
     expect(await pocketsInDb()).toEqual([{ name: 'Car', starting_cents: 0 }]);
   });
 
-  it('Not this month\'s savings: the Savings tile, left to spend and the savings figure do not change', async () => {
+  it('Not this month\'s savings: the Savings tile, available and the savings figure do not change', async () => {
     await startApp({ today: TODAY, plans: [[25, '2026-01']], entries: [salary] });
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('4 000,00 €');
     expect(savingsBlock().getByText(savedPart('0 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 1 000 €'))).toBeOnTheScreen();
 
@@ -130,7 +130,7 @@ describe('Create my pockets, with what I already have', () => {
     await pickSpace(/^Main/);
 
     expect(screen).toHavePathname('/');
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('4 000,00 €');
     expect(savingsBlock().getByText(savedPart('0 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 1 000 €'))).toBeOnTheScreen();
   });
@@ -238,7 +238,7 @@ describe('Save into a pocket', () => {
 
     expect(screen).toHavePathname('/');
     expect(savingsBlock().getByText(savedPart('200 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('3 000,00 €');
+    await expectAvailable('3 800,00 €');
     await pocketRow('Japan trip', '1 700,00 €');
     await openSpaces();
     expect(totalInPockets()).toHaveTextContent(/1.700,00.€$/);
@@ -445,7 +445,7 @@ describe('See and manage a pocket', () => {
 
     expect(screen.queryByText('Balance')).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Edit: the form opens with the name and starting amount, and saving updates them everywhere', async () => {
@@ -492,7 +492,7 @@ describe('See and manage a pocket', () => {
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
     expect(await pocketListed('Car')).toBe(false);
     await pocketRow('Boat', '0,00 €');
     expect(await pocketsInDb()).toEqual([{ name: 'Boat', starting_cents: 0 }]);
@@ -584,7 +584,7 @@ describe('My savings so far move into pockets', () => {
   it('Nothing changes elsewhere: entries keep date, amount and note, and the month figures stay the same', async () => {
     await startAppOnReleasedVersion(TODAY, 8, V8_DATA);
 
-    await expectLeftToSpend('3 187,50 €');
+    await expectAvailable('3 837,50 €');
     expect(tile('Income').getByText(exactText('4 000 €'))).toBeOnTheScreen();
     expect(tile('Spent').getByText(exactText('12,50 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();

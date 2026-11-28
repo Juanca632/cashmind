@@ -10,20 +10,20 @@ export type MonthSummary = {
   spent: number;
   /** What the plan asks to save this month. */
   goal: number;
-  /** What can still be spent: negative when more was spent than there is. */
-  left: number;
+  /** The month's money not yet spent or saved: negative when more went out than came in. */
+  available: number;
 };
 
 /**
- * One rule for every month: the goal is the percentage of the income, and left to spend is the
- * income plus what was moved into Main from pockets, minus what was spent and minus the larger of
- * the goal and what was saved. Moved money is neither income nor savings, so the goal does not
- * change (specs/028-move-money).
+ * One rule for every month: available is the income plus what was moved into Main from pockets,
+ * minus what was spent and what was saved (specs/034-available-money). The goal, the percentage of
+ * the income, is only shown as progress and never taken out. Moved money is neither income nor
+ * savings, so the goal does not change (specs/028-move-money).
  */
 export function monthSummary(totals: Record<EntryKind, number>, savingsPercent: number, movedInCents = 0, unitCents = 1): MonthSummary {
   const { income, savings: saved, expense: spent } = totals;
   const goal = savingsGoal(income, savingsPercent, unitCents);
-  return { income, saved, spent, goal, left: income + movedInCents - spent - Math.max(goal, saved) };
+  return { income, saved, spent, goal, available: income + movedInCents - spent - saved };
 }
 
 /**
@@ -45,14 +45,14 @@ export function monthFigures(
 export type DailyAllowance = { cents: number; daysLeft: number };
 
 /**
- * Left to spend shared over the days left in the month, today included, rounded down to the cent
- * so following it never overspends. Null in other months than today's or with nothing left.
+ * Available shared over the days left in the month, today included, rounded down to the cent
+ * so following it never overspends. Null in other months than today's or with nothing available.
  */
-export function dailyAllowance(leftCents: number, today: Date, month: string): DailyAllowance | null {
-  if (month !== monthKey(today) || leftCents <= 0) return null;
+export function dailyAllowance(availableCents: number, today: Date, month: string): DailyAllowance | null {
+  if (month !== monthKey(today) || availableCents <= 0) return null;
   const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
   const daysLeft = lastDay - today.getDate() + 1;
-  return { cents: Math.floor(leftCents / daysLeft), daysLeft };
+  return { cents: Math.floor(availableCents / daysLeft), daysLeft };
 }
 
 /** The month's spending day by day against the plan's pace. Money in cents; days are 1-based. */
@@ -82,7 +82,7 @@ export function paceAt(pace: Pick<SpendingPace, 'startCents' | 'endCents' | 'day
 /**
  * One rule for the curve and the line: both start from the expenses that repeat every month (they
  * are recorded on the 1st), so fixed costs never make the month look ahead of its pace. The line
- * ends at what the month can spend: the income minus the larger of the goal and what was saved.
+ * ends at what the month can spend: the income plus moves into Main minus what was saved (034).
  */
 export function spendingPace(entries: readonly PaceEntry[], spendableCents: number, month: string, today: Date): SpendingPace {
   const [year, monthNumber] = month.split('-').map(Number);

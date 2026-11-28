@@ -140,9 +140,9 @@ describe.each([
     jest.spyOn(ReactNative, 'useColorScheme').mockReturnValue(scheme as 'light' | 'dark');
   });
 
-  it('Three levels: the kind tiles on home (Income, Spent, Savings) are raised', async () => {
+  it('Three levels: the kind tiles on home (Income, Spent) are raised', async () => {
     await startApp({ today: TODAY, entries });
-    for (const name of ['Income', 'Spent', 'Split savings']) {
+    for (const name of ['Income', 'Spent']) {
       expect(shadowOf(screen.getByRole('button', { name }))).toBe(theme.shadow.raised);
     }
   });

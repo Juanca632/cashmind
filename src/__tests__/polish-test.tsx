@@ -8,7 +8,7 @@ import {
   choose,
   DEFAULT_POCKET,
   exactText,
-  expectLeftToSpend,
+  expectAvailable,
   partialText,
   press,
   savingsBlock,
@@ -42,7 +42,7 @@ const fillWidth = () => {
 const redLayerOpacity = () => {
   type Node = { parent: Node | null; children: unknown[]; props: { style?: unknown } };
   // The layout may change, so walk up from the figure to the card whose first child is the red layer.
-  for (let n = screen.getByLabelText(/^Left to spend: /).parent as unknown as Node | null; n; n = n.parent) {
+  for (let n = screen.getByLabelText(/^Available: /).parent as unknown as Node | null; n; n = n.parent) {
     const first = n.children[0] as Node | string | undefined;
     if (first && typeof first !== 'string') {
       const opacity = (StyleSheet.flatten(first.props.style as never) as { opacity?: number } | undefined)?.opacity;
@@ -56,7 +56,7 @@ const textOf = (node: unknown): string =>
 /** The cents the card currently writes, read from its visible text (e.g. "1 187,50 €" is 118750). */
 const shownLeft = () => {
   // The accessible name holds the final amount; the visible digits are the ones that count up.
-  const text = textOf(screen.getByLabelText(/^Left to spend: /)).replace(/^Left to spend/, '');
+  const text = textOf(screen.getByLabelText(/^Available: /)).replace(/^Available/, '');
   const [, sign, whole, cents] = text.match(/^(-?)([\d\s\u00a0\u202f]+),(\d\d)/)!;
   return (sign ? -1 : 1) * (Number(whole.replace(/\D/g, '')) * 100 + Number(cents));
 };
@@ -78,14 +78,14 @@ describe('See savings progress at a glance', () => {
     await startApp({ today: TODAY, entries: [salary(200000), saving(40000)] });
 
     expect(fillWidth()).toBe('100%');
-    expect(savingsBlock().getByText(/^✓ In \d+ pockets?$/)).toBeOnTheScreen();
+    expect(savingsBlock().getByText('Goal reached')).toBeOnTheScreen();
   });
 
   it('Goal reached: more than the goal saved keeps the bar full, never beyond', async () => {
     await startApp({ today: TODAY, entries: [salary(200000), saving(60000)] });
 
     expect(fillWidth()).toBe('100%');
-    expect(savingsBlock().getByText(/^✓ In \d+ pockets?$/)).toBeOnTheScreen();
+    expect(savingsBlock().getByText('Goal reached')).toBeOnTheScreen();
   });
 
   it('Normal month (002): 150,00 € saved of 400,00 € is a little over a third full', async () => {
@@ -124,36 +124,36 @@ describe('See savings progress at a glance', () => {
 });
 
 describe('Notice when the month is overspent', () => {
-  it('Overspent: 20 %, income 1000,00 € and 900,00 € spent turn the card red with -100,00 € left', async () => {
-    await startApp({ today: TODAY, entries: [salary(100000), spending(90000)] });
+  it('Overspent: income 1000,00 €, 300,00 € saved and 900,00 € spent turn the card red with -200,00 € available', async () => {
+    await startApp({ today: TODAY, entries: [salary(100000), saving(30000), spending(90000)] });
 
-    await expectLeftToSpend('-100,00 €');
+    await expectAvailable('-200,00 €');
     expect(redLayerOpacity()).toBe(1);
   });
 
-  it('Back in budget: deleting expenses until left to spend is 0 or more makes the card green again', async () => {
-    await startApp({ today: TODAY, entries: [salary(100000), spending(90000)] });
+  it('Back in budget: deleting expenses until available is 0 or more makes the card green again', async () => {
+    await startApp({ today: TODAY, entries: [salary(100000), saving(30000), spending(90000)] });
     expect(redLayerOpacity()).toBe(1);
 
     await press(/Rent/);
     await press('Delete');
     await answerDialog('Delete');
 
-    await expectLeftToSpend('800,00 €');
+    await expectAvailable('700,00 €');
     expect(redLayerOpacity()).toBe(0);
   });
 
-  it('Exactly zero: left to spend of 0,00 € is green', async () => {
-    await startApp({ today: TODAY, entries: [salary(100000), spending(80000)] });
+  it('Exactly zero: available of 0,00 € is green', async () => {
+    await startApp({ today: TODAY, entries: [salary(100000), spending(100000)] });
 
-    await expectLeftToSpend('0,00 €');
+    await expectAvailable('0,00 €');
     expect(redLayerOpacity()).toBe(0);
   });
 
   it('Just below zero: -0,01 € is red', async () => {
-    await startApp({ today: TODAY, entries: [salary(100000), spending(80001)] });
+    await startApp({ today: TODAY, entries: [salary(100000), spending(100001)] });
 
-    await expectLeftToSpend('-0,01 €');
+    await expectAvailable('-0,01 €');
     expect(redLayerOpacity()).toBe(1);
   });
 
@@ -175,9 +175,9 @@ describe('Notice when the month is overspent', () => {
   });
 
   it('Nothing else on the card changes: the red card still shows the same label and income, spent and savings tiles', async () => {
-    await startApp({ today: TODAY, entries: [salary(100000), spending(90000)] });
+    await startApp({ today: TODAY, entries: [salary(100000), saving(30000), spending(90000)] });
 
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
     expect(tile('Income').getByText(exactText('1 000 €'))).toBeOnTheScreen();
     expect(tile('Spent').getByText(exactText('900 €'))).toBeOnTheScreen();
   });
@@ -186,19 +186,19 @@ describe('Notice when the month is overspent', () => {
 describe('The app feels smooth', () => {
   it('Figure changes: after adding an expense the figure ends on the exact new amount', async () => {
     await startApp({ today: TODAY, entries: [salary(200000), spending(40000)] });
-    await expectLeftToSpend('1 200,00 €');
+    await expectAvailable('1 600,00 €');
 
     await press('Add expense');
     await type('Amount', '12,50');
     await press('Add expense');
     await settle();
 
-    await expectLeftToSpend('1 187,50 €');
+    await expectAvailable('1 587,50 €');
   });
 
   it('Figure changes: on returning home the figure runs between the old and the new amount within half a second', async () => {
     await startApp({ today: TODAY, entries: [salary(200000), spending(40000)] });
-    await expectLeftToSpend('1 200,00 €');
+    await expectAvailable('1 600,00 €');
 
     await press('Add expense');
     await type('Amount', '100,00');
@@ -211,16 +211,16 @@ describe('The app feels smooth', () => {
       seen.add(shownLeft());
     }
 
-    const between = [...seen].filter((cents) => cents < 120000 && cents > 110000);
+    const between = [...seen].filter((cents) => cents < 160000 && cents > 150000);
     expect(between.length).toBeGreaterThan(0);
-    expect([...seen].every((cents) => cents <= 120000 && cents >= 110000)).toBe(true);
-    expect(shownLeft()).toBe(110000);
+    expect([...seen].every((cents) => cents <= 160000 && cents >= 150000)).toBe(true);
+    expect(shownLeft()).toBe(150000);
   });
 
   it('Opening the app: the first time home appears the figure is shown at once, not counted up from zero', async () => {
     await startApp({ today: TODAY, entries: [salary(200000), spending(40000)] });
 
-    expect(screen.getByLabelText(/^Left to spend: 1[\s\u00a0\u202f]200,00[\s\u00a0\u202f]€/)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: 1[\s\u00a0\u202f]600,00[\s\u00a0\u202f]€/)).toBeOnTheScreen();
   });
 });
 
@@ -230,12 +230,12 @@ describe('The app feels smooth: edge cases', () => {
       today: TODAY,
       entries: [salary(200000), { date: '2026-10-01', kind: 'income', amountCents: 50000, note: 'Old pay' }],
     });
-    await expectLeftToSpend('1 600,00 €');
+    await expectAvailable('2 000,00 €');
 
     await press(/^Month:/);
     await press('Oct');
 
-    expect(shownLeft()).toBe(40000);
+    expect(shownLeft()).toBe(50000);
   });
 });
 

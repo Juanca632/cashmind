@@ -110,8 +110,8 @@ function SpacesSheet({ current, onClose }: { current: number | null; onClose: ()
             <SpaceRow
               pocket={null}
               name={MAIN_NAME}
-              figure={summary && summary.income > 0 ? money.format(summary.left) : null}
-              negative={summary !== null && summary.income > 0 && summary.left < 0}
+              figure={summary && summary.income > 0 ? money.format(summary.available) : null}
+              negative={summary !== null && summary.income > 0 && summary.available < 0}
               selected={current === null}
               onPress={() => pick(null)}
             />

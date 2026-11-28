@@ -25,7 +25,13 @@ appId: com.juancrestrepo.cashmind
     visible: "My plan"
     timeout: 10000
 # The row's accessible name ends with ", recorded by a repeat" (the repeat icon has no text).
+# The Activity rows are below the first screen (the Savings block made home taller): scroll to them.
+- scrollUntilVisible:
+    element: "Rent.*recorded by a repeat"
 - assertVisible: "Rent.*recorded by a repeat"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP
 # My plan lists it under "Every month" with the monthly fixed costs.
 - tapOn: "My plan"
 - scrollUntilVisible:
@@ -39,7 +45,12 @@ appId: com.juancrestrepo.cashmind
 - extendedWaitUntil:
     visible: "My plan"
     timeout: 15000
+- scrollUntilVisible:
+    element: "Rent.*recorded by a repeat"
 - assertVisible: "Rent.*recorded by a repeat"
+- scrollUntilVisible:
+    element: "My plan"
+    direction: UP
 - tapOn: "My plan"
 - scrollUntilVisible:
     element: "Every month"

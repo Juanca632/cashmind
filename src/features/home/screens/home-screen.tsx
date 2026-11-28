@@ -18,7 +18,6 @@ import {
   HOME_LIST_SIZE,
   mainMoveLines,
   mergeByDate,
-  movedIntoMain,
   totalsByKind,
 } from '@/features/entries/rules';
 import { addEntry, recordRecurringEntries } from '@/features/entries/service';
@@ -27,7 +26,6 @@ import { SavingsCard } from '@/features/home/components/savings-card';
 import { SpaceSelector } from '@/features/home/components/space-selector';
 import { SpendingPaceChart } from '@/features/home/components/spending-pace-chart';
 import { PocketSpace } from '@/features/home/screens/pocket-space';
-import { savedByPocket, toSplit } from '@/features/home/split-savings';
 import { dailyAllowance, monthFigures, paceSentence, spendingPace, type DailyAllowance, type SpendingPace } from '@/features/home/month-summary';
 import { usePlanVersions } from '@/features/plan/hooks/use-plan-versions';
 import { savingsPercentFor } from '@/features/plan/rules';
@@ -132,8 +130,6 @@ function HomeMonth({ today }: { today: Date }) {
   const counted = monthEntries.filter(countsInMonth);
   const isPast = isPastMonth(month, currentMonth);
   const percent = savingsPercentFor(plan.data, month);
-  // Money moved out of pockets into Main adds to left to spend (specs/028-move-money).
-  const movedIn = movedIntoMain(moves.data, month);
   const summary = monthFigures(monthEntries, moves.data, percent, month, money.unitCents);
   const hasIncome = summary.income > 0;
   // Moves into Main show in the whole list only, not when one kind is picked.
@@ -157,13 +153,13 @@ function HomeMonth({ today }: { today: Date }) {
     Alert.alert('Something went wrong', result.message);
   }
   const toggle = (kind: EntryKind) => {
-    // Only the income and spent tiles filter; savings are one block that opens Split (specs/030-split-savings).
+    // Only the income and spent tiles filter; savings are one block showing the goal's progress (specs/034-available-money).
     if (kind === 'savings') return;
     hapticTick();
     setSelected(kind === selected ? null : kind);
   };
   const openNewEntry = (kind?: EntryKind) => router.push({ pathname: '/entry', params: { month, kind } });
-  const overspent = hasIncome && summary.left < 0;
+  const overspent = hasIncome && summary.available < 0;
 
   return (
     <ThemedView style={styles.screen}>
@@ -189,10 +185,10 @@ function HomeMonth({ today }: { today: Date }) {
         <HeroCard overspent={overspent}>
             {hasIncome ? (
               <HeroFigure
-                label="Left to spend"
-                cents={summary.left}
+                label="Available"
+                cents={summary.available}
                 countKey={month}
-                detail={dailyText(dailyAllowance(summary.left, today, month), money)}
+                detail={dailyText(dailyAllowance(summary.available, today, month), money)}
               />
             ) : (
               <View style={styles.askIncome}>
@@ -224,19 +220,15 @@ function HomeMonth({ today }: { today: Date }) {
               <KindTile kind="income" value={money.formatCompact(summary.income)} detail="received" selected={selected} onSelect={toggle} />
               <KindTile kind="expense" title="Spent" value={money.formatCompact(summary.spent)} detail="this month" selected={selected} onSelect={toggle} />
             </View>
-            {/* One block for the savings goal and where it goes (specs/030-split-savings). */}
-            <SavingsCard
-              savedCents={summary.saved}
-              goalCents={summary.goal}
-              toSplitCents={isPast ? null : toSplit(summary.goal, summary.saved)}
-              pocketCount={savedByPocket(monthEntries, month).size}
-            />
+            {/* The savings goal as progress only: it is never taken out of Available (specs/034-available-money). */}
+            <SavingsCard savedCents={summary.saved} goalCents={summary.goal} isCurrentMonth={month === currentMonth} />
           </View>
         ) : null}
 
         {hasIncome ? (
           <SpendingPaceSection
-            pace={spendingPace(counted, summary.income + movedIn - Math.max(summary.goal, summary.saved), month, today)}
+            // What the month can spend in all: income plus moves into Main minus what was saved.
+            pace={spendingPace(counted, summary.available + summary.spent, month, today)}
             month={month}
           />
         ) : null}
@@ -334,7 +326,7 @@ function emptyListText(selected: TileKind | null, isPast: boolean): string {
   return 'Record what you earn, spend and save.';
 }
 
-/** The hero's line under "Left to spend": what can be spent each day until the month ends. */
+/** The hero's line under "Available": what can be spent each day until the month ends. */
 function dailyText(daily: DailyAllowance | null, money: Money): string | null {
   if (daily === null) return null;
   return daily.daysLeft === 1

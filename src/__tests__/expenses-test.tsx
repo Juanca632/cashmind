@@ -12,7 +12,7 @@ import {
   DISCARD_DIALOG,
   exactText,
   expectDialog,
-  expectLeftToSpend,
+  expectAvailable,
   expectNoDialog,
   headerTitles,
   partialText,
@@ -55,7 +55,7 @@ describe('Record an expense', () => {
     expect(screen.getByText('Cinema')).toBeOnTheScreen();
     expect(screen.getAllByText(exactText('12,50 €'))).toHaveLength(2);
     expect(tile('Spent').getByText(exactText('12,50 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('1 587,50 €');
+    await expectAvailable('1 987,50 €');
   });
 
   it.each([
@@ -194,7 +194,7 @@ describe('Edit and delete an expense', () => {
 
     expect(screen.getByText(exactText('15,00 €'))).toBeOnTheScreen();
     expect(screen.queryByText(exactText('12,50 €'))).not.toBeOnTheScreen();
-    await expectLeftToSpend('1 585,00 €');
+    await expectAvailable('1 985,00 €');
   });
 
   it('Delete an expense: after confirming it disappears and no longer counts', async () => {
@@ -205,7 +205,7 @@ describe('Edit and delete an expense', () => {
 
     expect(screen).toHavePathname('/');
     expect(screen.queryByText('Cinema')).not.toBeOnTheScreen();
-    await expectLeftToSpend('1 600,00 €');
+    await expectAvailable('2 000,00 €');
   });
 
   it('Deleting an expense can be cancelled: nothing changes', async () => {
@@ -220,7 +220,7 @@ describe('Edit and delete an expense', () => {
     await testRouter.back();
     expectNoDialog();
     expect(screen.getByText('Cinema')).toBeOnTheScreen();
-    await expectLeftToSpend('1 587,50 €');
+    await expectAvailable('1 987,50 €');
   });
 
   it('Leaving with changes: the app asks before discarding them', async () => {
@@ -444,7 +444,7 @@ describe('Month expense list', () => {
     expect(screen.getByText('Concert')).toBeOnTheScreen();
     expect(screen.getByText(exactText('80,00 €'))).toBeOnTheScreen();
     expect(screen.queryByText('Coffee')).not.toBeOnTheScreen();
-    await expectLeftToSpend('720,00 €');
+    await expectAvailable('920,00 €');
   });
 });
 
@@ -512,6 +512,6 @@ describe('Look inside one kind', () => {
     await startApp({ today: TODAY, entries: [...everyKind] });
     await press('Spent');
 
-    await expectLeftToSpend('1 285,00 €');
+    await expectAvailable('1 285,00 €');
   });
 });

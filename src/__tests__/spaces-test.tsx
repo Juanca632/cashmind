@@ -78,7 +78,7 @@ describe('Switch between my spaces in one place', () => {
     expect(screen.getByRole('button', { name: 'Settings' })).toBeOnTheScreen();
   });
 
-  it('Sheet: it lists "Main" with its left to spend, every pocket in creation order with its balance, "In pockets <total>" and "New pocket"', async () => {
+  it('Sheet: it lists "Main" with its available, every pocket in creation order with its balance, "In pockets <total>" and "New pocket"', async () => {
     await startApp({
       today: TODAY,
       plans: [[25, '2026-01']],
@@ -91,7 +91,7 @@ describe('Switch between my spaces in one place', () => {
 
     expect(screen.getByRole('header', { name: 'Spaces' })).toBeOnTheScreen();
     expect(screen.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual([
-      expect.stringMatching(/^Main, 3.000,00.€$/),
+      expect.stringMatching(/^Main, 4.000,00.€$/),
       expect.stringMatching(/^Japan trip, 1.500,00.€$/),
       expect.stringMatching(/^Car, -60,00.€$/),
     ]);
@@ -134,7 +134,7 @@ describe('Switch between my spaces in one place', () => {
     expect(within(screen.getByRole('button', { name: 'Space: Japan trip, change' })).getByText('Japan trip')).toBeOnTheScreen();
     expect(screen.queryByText('✈️ Japan trip')).not.toBeOnTheScreen();
     expect(screen.getByText('Balance')).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
   });
 
   it('Switch: picking "Main" again goes back to the month, and the month chosen before is kept', async () => {
@@ -168,7 +168,7 @@ describe('Switch between my spaces in one place', () => {
     expect(await backButton.press()).toBe('handled');
 
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
     expect(await backButton.press()).toBe('exit');
   });
 
@@ -206,7 +206,7 @@ describe('Switch between my spaces in one place', () => {
     await reopenApp();
 
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Closing: tapping outside the sheet closes it without changing the space', async () => {
@@ -336,7 +336,7 @@ describe('A pocket looks like home', () => {
     expect(screen.queryByText('Spending pace')).not.toBeOnTheScreen();
     expect(screen.queryByText(/ \/ day/)).not.toBeOnTheScreen();
     expect(screen.queryByText(/See trends/)).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Left to spend: /)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Income' })).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Savings' })).not.toBeOnTheScreen();
   });
@@ -459,7 +459,7 @@ describe('A pocket looks like home', () => {
     await testRouter.navigate('/?space=42');
 
     expect(screen.getByRole('button', { name: 'Space: Main, change' })).toBeOnTheScreen();
-    expect(screen.getByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
   it('Pocket entries show only in their pocket\'s list, unmarked, and count in no month figure', async () => {

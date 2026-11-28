@@ -2,7 +2,7 @@ import { screen, within } from 'expo-router/testing-library';
 
 import {
   exactText,
-  expectLeftToSpend,
+  expectAvailable,
   partialText,
   press,
   savedPart,
@@ -33,19 +33,19 @@ describe('App updates: opening the app on a database left by released version 3'
   it('Fixed and leisure entries count as expenses, savings stay savings, and a plan that was not a savings percentage becomes 20 %', async () => {
     await startAppOnReleasedVersion([2026, 10, 7], 3, data);
 
-    expect(await screen.findByLabelText(/^Left to spend: /)).toBeOnTheScreen();
+    expect(await screen.findByLabelText(/^Available: /)).toBeOnTheScreen();
     expect(tile('Income').getByText(exactText('2 000 €'))).toBeOnTheScreen();
     expect(tile('Spent').getByText(exactText('950 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(savedPart('150 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 400 €'))).toBeOnTheScreen();
-    await expectLeftToSpend('650,00 €');
+    await expectAvailable('900,00 €');
     expect(screen.getByText('Rent')).toBeOnTheScreen();
     expect(screen.getByText('Cinema')).toBeOnTheScreen();
   });
 
   it('A savings percentage keeps applying to the months it covered', async () => {
     await startAppOnReleasedVersion([2026, 10, 7], 3, data);
-    await screen.findByLabelText(/^Left to spend: /);
+    await screen.findByLabelText(/^Available: /);
 
     await press(/^Month:/);
     await press('Sep');
