@@ -76,7 +76,7 @@ def page(name, w, h, body):
 b = box(30, 460, 300, 250, BLUE_L, BLUE, [
     ("Home", 34, 700, BLUE), ("index.tsx", 20, 400, MUTED, MONO),
     ("Selector: Main or a pocket", 21, 400, INK),
-    ("Left to spend, per day", 21, 400, INK), ("Income, Spent, Savings", 21, 400, INK), ("Spending pace chart", 21, 400, INK), ("Activity with Add", 21, 400, INK)])
+    ("Available, per day", 21, 400, INK), ("Income, Spent, Savings", 21, 400, INK), ("Spending pace chart", 21, 400, INK), ("Activity with Add", 21, 400, INK)])
 first_level = [
     (40, "My plan", "plan.tsx", "Savings % and Every month", "My plan"),
     (210, "Month picker", "month-picker.tsx", "Go to past months", "Tap month"),
@@ -86,7 +86,6 @@ first_level = [
     (890, "Settings", "settings.tsx", "Currency and app lock", "Gear"),
     (1060, "Pocket form", "pocket-edit.tsx", "Create, edit or delete a pocket", "Sheet, pencil"),
     (1230, "Move", "move.tsx", "Pocket to another pocket", "Pocket: Move"),
-    (1400, "Split", "split.tsx", "Split the month's savings", "Savings block"),
 ]
 for y, t, f, d, l in first_level:
     b += box(560, y, 340, 140, TEAL_L, TEAL, [(t, 28, 700, TEAL), (f, 19, 400, MUTED, MONO), (d, 20, 400, INK)])
@@ -101,42 +100,42 @@ b += box(1020, 720, 300, 140, PURPLE_L, PURPLE, [
 b += arrow([(900, 790), (1016, 790)], PURPLE, "p")
 b += text(958, 776, "Tap one", 18, 500, PURPLE)
 b += f'<polyline points="330,585 390,585" fill="none" stroke="{BLUE}" stroke-width="2.5"/>'
-b += f'<line x1="390" y1="110" x2="390" y2="1470" stroke="{BLUE}" stroke-width="2.5"/>'
-b += rect(50, 1600, 1270, 340, SLATE_L, SLATE_L, 12, 0)
+b += f'<line x1="390" y1="110" x2="390" y2="1300" stroke="{BLUE}" stroke-width="2.5"/>'
+b += rect(50, 1430, 1270, 340, SLATE_L, SLATE_L, 12, 0)
 for i, s_ in enumerate([
         "Home shows one space: Main (the month, named Main) or a pocket, picked with the Pill under the hero card.",
         "A pocket: balance, Save / Spend / Move actions, a This month balance chart, a Spent filter; no plan.",
-        "No income yet: the card asks for it (Add income, Repeat last income).",
+        "No income yet: Available still shows; the card asks for it (Add income, Repeat last income).",
         "All screens return to Home. The plan starts at 20 % until you save one.",
         "Past month: My plan is hidden; its entries can still be corrected.",
-        "Entry opens from Activity, a pocket and My plan; Move from a pocket; Split from the Savings block.",
+        "Entry opens from Activity, a pocket and My plan; Move from a pocket.",
         "App lock (Settings): after 60 s away the app asks for the phone's unlock again."]):
-    b += text(80, 1642 + i * 42, s_, 22, 500, INK, "start")
-page("1-app-map", 1360, 1970, b)
+    b += text(80, 1472 + i * 42, s_, 22, 500, INK, "start")
+page("1-app-map", 1360, 1800, b)
 
 # 2. Monthly calculation
 cards = [
     (40, "1. That month's plan", "savingsPercentFor", ["Latest version starting on or", "before that month, else 20 %"], "Savings goal 20 %", BLUE, BLUE_L),
     (495, "2. That month's income", "totalsByBucket", ["The sum of the income", "entries recorded that month"], "1500 € + 500 € = 2000 €", TEAL, TEAL_L),
-    (950, "3. Left to spend", "monthSummary", ["Income + moved in − spent −", "the larger of goal and saved"], "2000 − 900 − 400 = 700 €", PURPLE, PURPLE_L),
+    (950, "3. Available", "monthSummary", ["Carried + income + moved in", "− spent − saved"], "100 + 2000 − 900 − 150 = 1050 €", PURPLE, PURPLE_L),
 ]
 b = ""
 for x, t, f, d, e, c, l in cards:
     b += box(x, 30, 410, 260, l, c, [(t, 26, 700, c), (f, 19, 400, MUTED, MONO), (" ", 12, 400, INK), (d[0], 20, 400, INK), (d[1], 20, 400, INK), (" ", 12, 400, INK), (e, 19, 700, INK)])
 b += arrow([(450, 160), (491, 160)], LINE, "g", sw=3) + arrow([(905, 160), (946, 160)], LINE, "g", sw=3)
-b += text(40, 360, "Invented example: income 2000 €, goal 20 % = 400 €, saved 150 €, spent 900 €", 25, 700, INK, "start")
-segs = [(40, 594, "Spent", "900 €", BLUE, BLUE_L), (634, 264, "Goal kept", "400 €", PURPLE, PURPLE_L), (898, 462, "Left to spend", "700 €", TEAL, TEAL_L)]
+b += text(40, 360, "Example: carried 100 €, income 2000 €, goal 20 % = 400 €, saved 150 €, spent 900 €", 24, 700, INK, "start")
+segs = [(40, 566, "Spent", "900 €", BLUE, BLUE_L), (606, 110, "Saved", "150 €", PURPLE, PURPLE_L), (716, 644, "Available", "1050 €", TEAL, TEAL_L)]
 for x, w, n, v, c, l in segs:
     b += box(x, 385, w, 120, l, c, [(n, 25, 700, c), (v, 28, 700, INK)])
-b += text(700, 540, "Income 2000 €", 20, 700, MUTED)
+b += text(700, 540, "Carried 100 € + income 2000 € = 2100 €", 20, 700, MUTED)
 b += rect(40, 570, 1320, 310, SLATE_L, SLATE_L, 12, 0)
-b += text(70, 613, "Saved more than the goal: the saved amount counts instead (save 600 € → 2000 − 900 − 600 = 500 €).", 21, 500, INK, "start")
-b += text(70, 653, "Goal rounded down to the cent (whole peso in COP). Left to spend can be negative. No income yet: Home asks for it.", 21, 500, INK, "start")
-b += text(70, 693, "Current month: Home also shows left ÷ days left, today included, rounded down (700 € ÷ 10 days = 70 € a day).", 21, 500, INK, "start")
-b += text(70, 733, "Every-month items are recorded on the 1st as normal entries, so they count like any other.", 21, 500, INK, "start")
-b += text(70, 773, "Pace chart: the pace line runs from the every-month expenses (day 1) to what the month can spend (last day).", 21, 500, INK, "start")
-b += text(70, 813, "Expenses paid from a pocket skip all these figures: they only lower that pocket's balance.", 21, 500, INK, "start")
-b += text(70, 853, "Old moves into Main still add to left, daily budget and pace (+100 € → 800 €); new moves are pocket to pocket.", 21, 500, INK, "start")
+b += text(70, 613, "The goal is only progress, never set aside: saved 150 € of 400 € → 250 € more to reach. Available ignores it.", 21, 500, INK, "start")
+b += text(70, 653, "Goal = % of this month's own income only, rounded down (whole peso in COP). Available can be negative.", 21, 500, INK, "start")
+b += text(70, 693, "Carry-over: Available passes to the next month like a bank account, negatives too.", 21, 500, INK, "start")
+b += text(70, 733, "No income yet: Available still shows, with \"Add this month's income\". Every-month items count like any entry.", 21, 500, INK, "start")
+b += text(70, 773, "Current month: Home also shows Available ÷ days left, today included, rounded down (1050 € ÷ 10 days = 105 € a day).", 21, 500, INK, "start")
+b += text(70, 813, "Pace chart: the pace line runs from the every-month expenses (day 1) to what the month can spend (last day).", 21, 500, INK, "start")
+b += text(70, 853, "Pocket expenses skip these figures. Old moves into Main still add to Available.", 21, 500, INK, "start")
 page("2-month-calculation", 1400, 910, b)
 
 # 3. Architecture
@@ -144,7 +143,7 @@ b = rect(30, 30, 1050, 960, "#fafbfc", SLATE, 26, 3)
 b += text(70, 76, "Your Android phone", 26, 700, SLATE, "start")
 b += box(70, 100, 680, 170, BLUE_L, BLUE, [
     ("Screens", 30, 700, BLUE), ("src/app + features/*/screens", 20, 400, MUTED, MONO),
-    ("Home · My plan · Activity · Trends", 21, 400, INK), ("Month picker · Entry · Every month", 21, 400, INK), ("Settings · Pocket form · Move · Split · App lock", 21, 400, INK)])
+    ("Home · My plan · Activity · Trends", 21, 400, INK), ("Month picker · Entry · Every month", 21, 400, INK), ("Settings · Pocket form · Move · App lock", 21, 400, INK)])
 b += box(70, 370, 320, 150, TEAL_L, TEAL, [
     ("Hooks", 28, 700, TEAL), ("features/*/hooks", 20, 400, MUTED, MONO), ("Read and reload", 21, 400, INK)])
 b += box(430, 370, 320, 150, PURPLE_L, PURPLE, [
@@ -157,7 +156,7 @@ b += box(70, 870, 680, 110, SLATE_L, SLATE, [
 b += box(800, 100, 250, 670, PURPLE_L, PURPLE, [
     ("Rules", 30, 700, PURPLE), ("features/*/rules.ts", 18, 400, MUTED, MONO), (" ", 16, 400, INK),
     ("Pure rules", 23, 700, INK), ("no database", 20, 400, INK), ("no screens", 20, 400, INK), (" ", 16, 400, INK),
-    ("Validate", 22, 400, INK), ("Savings goal", 22, 400, INK), ("Left to spend", 22, 400, INK),
+    ("Validate", 22, 400, INK), ("Savings goal", 22, 400, INK), ("Available", 22, 400, INK),
     ("Pocket balance", 22, 400, INK),
     ("Limit 900 000,00 €", 20, 400, INK), (" ", 16, 400, INK), ("Integer cents", 22, 700, PURPLE)])
 b += arrow([(230, 270), (230, 366)], BLUE, "b") + label(230, 318, "read", 80, BLUE)
