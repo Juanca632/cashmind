@@ -1,5 +1,6 @@
 import { Feather } from '@react-native-vector-icons/feather';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -105,6 +106,7 @@ function EntryForm({
   suggestions: readonly QuickAddSuggestion[];
 }) {
   const db = useSQLiteContext();
+  const headerHeight = useHeaderHeight();
   const theme = useTheme();
   const money = useMoney();
   const [amountText, setAmountText] = useState(entry ? money.toInput(entry.amountCents) : '');
@@ -183,7 +185,8 @@ function EntryForm({
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    // The screen sits under the stack header, so the keyboard offset includes it (Expo keyboard guide).
+    <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <ThemedView style={styles.screen}>
         <Stack.Screen options={{ title: entry ? 'Edit entry' : ADD_LABELS[kind] }} />
         {discardDialog}
