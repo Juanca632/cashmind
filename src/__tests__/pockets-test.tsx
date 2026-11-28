@@ -55,6 +55,7 @@ const rows = async (sql: string) => {
   });
   return result;
 };
+const START = 'Money already in it (optional)';
 const pocketsInDb = () => rows('SELECT name, starting_cents FROM pocket ORDER BY id');
 
 /** Creates a pocket from the sheet of spaces; home then shows it. */
@@ -404,13 +405,13 @@ describe('See and manage a pocket', () => {
     await showPocket('Japan trip');
   }
 
-  it('Pocket view: home shows the balance, "Started with", and its savings of every month newest first', async () => {
+  it('Pocket view: home shows the balance, no "Started with" line, and its savings of every month newest first', async () => {
     await openJapan();
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Japan trip, change' })).toBeOnTheScreen();
     await expectBalance('1 800,00 €');
-    expect(screen.getByText(partialText('Started with 1 500,00 €'))).toBeOnTheScreen();
+    expect(screen.queryByText(/Started with/)).not.toBeOnTheScreen();
     const notes = screen.getAllByText(/^(Older|Newer|Elsewhere)$/).map((n) => n.props.children);
     expect(notes).toEqual(['Newer', 'Older']);
   });
@@ -432,11 +433,11 @@ describe('See and manage a pocket', () => {
     await expectBalance('9,99 €');
   });
 
-  it('Pocket view: an empty pocket says "Nothing saved in or spent from this pocket yet."', async () => {
+  it('Pocket view: an empty pocket says "No savings or spending yet."', async () => {
     await startApp({ today: TODAY, entries: [salary], pockets: [{ name: 'Car' }] });
     await showPocket('Car');
 
-    expect(screen.getByText('Nothing saved in or spent from this pocket yet.')).toBeOnTheScreen();
+    expect(screen.getByText('No savings or spending yet.')).toBeOnTheScreen();
   });
 
   it('Pocket view: a pocket id that does not exist shows the month', async () => {
@@ -448,24 +449,36 @@ describe('See and manage a pocket', () => {
     expect(screen.getByLabelText(/^Available: /)).toBeOnTheScreen();
   });
 
-  it('Edit: the form opens with the name and starting amount, and saving updates them everywhere', async () => {
+  it('Edit: the form has no starting amount field; saving changes the name and keeps the balance', async () => {
     await openJapan();
     await press('Edit Japan trip');
 
     expect(screen).toHavePathname('/pocket-edit');
     expect(headerTitles().at(-1)).toBe('Edit pocket');
     expect(screen.getByLabelText('Name')).toHaveDisplayValue('Japan trip');
-    expect(screen.getByLabelText('Amount')).toHaveDisplayValue('1 500,00');
+    expect(screen.queryByText(START)).not.toBeOnTheScreen();
+    expect(screen.queryByLabelText('Amount')).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Money already in it/)).not.toBeOnTheScreen();
 
     await type('Name', 'Tokyo');
-    await type('Amount', '1000');
     await press('Save changes');
 
     expect(screen).toHavePathname('/');
     expect(screen.getByRole('button', { name: 'Space: Tokyo, change' })).toBeOnTheScreen();
-    await expectBalance('1 300,00 €');
-    await pocketRow('Tokyo', '1 300,00 €');
+    await expectBalance('1 800,00 €');
+    await pocketRow('Tokyo', '1 800,00 €');
     expect(await pocketListed('Japan trip')).toBe(false);
+    expect((await pocketsInDb())[0]).toEqual({ name: 'Tokyo', starting_cents: 150000 });
+  });
+
+  it('New pocket: the starting amount is labelled "Money already in it (optional)" with its helper', async () => {
+    await startApp({ today: TODAY, entries: [salary] });
+    await openSpaces();
+    await press(/New pocket$/);
+
+    expect(screen.getByText(START)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Amount')).toBeOnTheScreen();
+    expect(screen.getByText("Can't be changed later. Not counted as this month's savings.")).toBeOnTheScreen();
   });
 
   it('Edit: an empty name says "Give the pocket a name." and changes nothing', async () => {
@@ -488,6 +501,7 @@ describe('See and manage a pocket', () => {
     await press('Delete pocket');
 
     expectDialog('Delete Car?');
+    expect(screen.getByText("This can't be undone.")).toBeOnTheScreen();
     await answerDialog('Delete');
 
     expect(screen).toHavePathname('/');

@@ -42,6 +42,7 @@ import {
   validateRecurring,
   type EntryInput,
   type MoveInput,
+  type PocketChanges,
   type PocketInput,
   type RecurringInput,
   type RecurringItem,
@@ -208,8 +209,8 @@ export async function addPocket(db: SQLiteDatabase, input: PocketInput): Promise
   return result.ok ? { ...result, id } : result;
 }
 
-/** Renames a pocket or changes its starting amount; its savings stay as they are. */
-export function editPocket(db: SQLiteDatabase, id: number, input: PocketInput): Promise<WriteResult> {
+/** Renames a pocket or changes its emoji or colour; its starting amount is set only when it is made. */
+export function editPocket(db: SQLiteDatabase, id: number, input: PocketChanges): Promise<WriteResult> {
   return attemptWrite(POCKET_FAILED, async () => {
     const [error] = validatePocket(input);
     if (error) return rejected(pocketErrorMessage(error));
