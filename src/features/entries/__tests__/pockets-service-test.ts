@@ -167,26 +167,26 @@ describe('Save into a pocket (Story 2)', () => {
 });
 
 describe('Manage a pocket (Story 3)', () => {
-  it('Edit: rename and change the starting amount; the savings stay in it', async () => {
+  it('Edit: rename; the starting amount stays as it was and the savings stay in it', async () => {
     const db = await newDb();
     await addPocket(db, { name: 'Japan trip', startingCents: 150000, emoji: '', color: 'blue' });
     await addEntry(db, saving(1), NOV_15);
 
-    expect(await editPocket(db, 1, { name: ' Tokyo ', startingCents: 100000, emoji: '', color: 'blue' })).toEqual({ ok: true });
-    expect(await pockets(db)).toEqual([{ id: 1, name: 'Tokyo', starting_cents: 100000 }]);
+    expect(await editPocket(db, 1, { name: ' Tokyo ', emoji: '', color: 'blue' })).toEqual({ ok: true });
+    expect(await pockets(db)).toEqual([{ id: 1, name: 'Tokyo', starting_cents: 150000 }]);
     expect((await entries(db))[0].pocket_id).toBe(1);
   });
 
   it('Edit: an empty name is refused and the pocket is unchanged', async () => {
     const db = await newDb();
     await addPocket(db, { name: 'Japan trip', startingCents: 150000, emoji: '', color: 'blue' });
-    expect(await editPocket(db, 1, { name: '', startingCents: 5, emoji: '', color: 'blue' })).toMatchObject({ ok: false, message: 'Give the pocket a name.' });
+    expect(await editPocket(db, 1, { name: '', emoji: '', color: 'blue' })).toMatchObject({ ok: false, message: 'Give the pocket a name.' });
     expect(await pockets(db)).toEqual([{ id: 1, name: 'Japan trip', starting_cents: 150000 }]);
   });
 
   it('Edit: a pocket that does not exist is refused', async () => {
     const db = await newDb();
-    expect((await editPocket(db, 5, { name: 'X', startingCents: 0, emoji: '', color: 'blue' })).ok).toBe(false);
+    expect((await editPocket(db, 5, { name: 'X', emoji: '', color: 'blue' })).ok).toBe(false);
   });
 
   it('Delete an empty pocket: it is gone', async () => {
@@ -240,7 +240,7 @@ describe('Recognise each pocket (027 Story 3)', () => {
     expect(await addPocket(db, { name: 'Japan trip', startingCents: 0, emoji: '✈️', color: 'pink' })).toEqual({ ok: true, id: 1 });
     expect(await db.getAllAsync('SELECT emoji, color FROM pocket')).toEqual([{ emoji: '✈️', color: 'pink' }]);
 
-    expect(await editPocket(db, 1, { name: 'Japan trip', startingCents: 0, emoji: '', color: 'slate' })).toEqual({ ok: true });
+    expect(await editPocket(db, 1, { name: 'Japan trip', emoji: '', color: 'slate' })).toEqual({ ok: true });
     expect(await db.getAllAsync('SELECT emoji, color FROM pocket')).toEqual([{ emoji: '', color: 'slate' }]);
   });
 

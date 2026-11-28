@@ -271,7 +271,7 @@ describe('A pocket looks like home', () => {
     ],
   } satisfies Parameters<typeof startApp>[0];
 
-  it('Hero: "Japan trip" holding 1 665,00 € shows "Balance", "1 665,00 €" and "Started with 1 500,00 €"', async () => {
+  it('Hero: "Japan trip" holding 1 665,00 € shows "Balance" and "1 665,00 €" but no "Started with" line', async () => {
     await startApp({
       today: TODAY,
       pockets: [japan],
@@ -280,7 +280,7 @@ describe('A pocket looks like home', () => {
     await showPocket('Japan trip');
 
     await expectBalance('1 665,00 €');
-    expect(screen.getByText('Started with 1 500,00 €')).toBeOnTheScreen();
+    expect(screen.queryByText(/Started with/)).not.toBeOnTheScreen();
   });
 
   it('Overdrawn: a pocket holding -50,00 € shows the balance and "This pocket is 50,00 € short."', async () => {
@@ -424,11 +424,11 @@ describe('A pocket looks like home', () => {
     ]);
   });
 
-  it('Activity: a pocket with none says "Nothing saved in or spent from this pocket yet."', async () => {
+  it('Activity: a pocket with none says "No savings or spending yet."', async () => {
     await startApp({ today: TODAY, entries: [salary], pockets: [car] });
     await showPocket('Car');
 
-    expect(screen.getByText('Nothing saved in or spent from this pocket yet.')).toBeOnTheScreen();
+    expect(screen.getByText('No savings or spending yet.')).toBeOnTheScreen();
   });
 
   it('Activity: an entry opens its form, and deleting it gives the money back to the pocket', async () => {

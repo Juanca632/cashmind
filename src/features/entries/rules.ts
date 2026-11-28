@@ -253,6 +253,8 @@ export type Pocket = {
 };
 
 export type PocketInput = Pick<Pocket, 'name' | 'startingCents' | 'emoji' | 'color'>;
+/** What can change in a pocket once it exists: its starting amount is set only when it is made. */
+export type PocketChanges = Omit<PocketInput, 'startingCents'>;
 
 export const POCKET_NAME_MAX = 40;
 /** Room for one emoji, even one made of several characters (flags, skin tones, families). */
@@ -264,11 +266,11 @@ export function isPocketColor(value: unknown): value is PocketColor {
   return POCKET_COLOR_NAMES.includes(value as PocketColor);
 }
 
-export function validatePocket(input: PocketInput): PocketError[] {
+export function validatePocket(input: PocketChanges & { startingCents?: number }): PocketError[] {
   const errors: PocketError[] = [];
   const name = input.name.trim();
   if (name.length === 0 || name.length > POCKET_NAME_MAX) errors.push('pocket-name');
-  if (!isValidCents(input.startingCents)) errors.push('amount-too-large');
+  if (input.startingCents !== undefined && !isValidCents(input.startingCents)) errors.push('amount-too-large');
   if (input.emoji.trim().length > POCKET_EMOJI_MAX) errors.push('pocket-emoji');
   if (!isPocketColor(input.color)) errors.push('pocket-color');
   return errors;

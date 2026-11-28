@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { ALL_CATEGORIES, isCategoryOf } from '@/features/entries/categories';
-import type { Entry, EntryInput, Move, MoveInput, Pocket, PocketInput, RecurringInput, RecurringItem } from '@/features/entries/rules';
+import type { Entry, EntryInput, Move, MoveInput, Pocket, PocketChanges, PocketInput, RecurringInput, RecurringItem } from '@/features/entries/rules';
 import { ENTRY_KINDS } from '@/shared/kinds';
 import { POCKET_COLOR_NAMES } from '@/shared/theme/theme';
 import {
@@ -328,11 +328,11 @@ export async function insertPocket(db: SQLiteDatabase, input: PocketInput): Prom
   return result.lastInsertRowId;
 }
 
-export async function updatePocket(db: SQLiteDatabase, id: number, input: PocketInput): Promise<void> {
+/** Changes a pocket's name, emoji and colour; its starting amount never changes once it is made. */
+export async function updatePocket(db: SQLiteDatabase, id: number, input: PocketChanges): Promise<void> {
   await db.runAsync(
-    'UPDATE pocket SET name = ?, starting_cents = ?, emoji = ?, color = ? WHERE id = ?',
+    'UPDATE pocket SET name = ?, emoji = ?, color = ? WHERE id = ?',
     input.name,
-    input.startingCents,
     input.emoji,
     input.color,
     id,

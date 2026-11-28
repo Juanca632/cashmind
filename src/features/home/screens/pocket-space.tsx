@@ -29,7 +29,7 @@ import { ScreenScroll } from '@/shared/ui/screen-scroll';
 import { ThemedText } from '@/shared/ui/themed-text';
 import { ThemedView } from '@/shared/ui/themed-view';
 
-const EMPTY = 'Nothing saved in or spent from this pocket yet.';
+const EMPTY = 'No savings or spending yet.';
 
 /**
  * Home showing one pocket (specs/027-spaces): the month's hero and activity card in the pocket's
@@ -65,11 +65,8 @@ export function PocketSpace({ pocket }: { pocket: Pocket }) {
   const [{ cents, spentCents }] = pocketBalances([pocket], own, moves.data);
   const overdrawn = cents < 0;
   const tone = POCKET_COLORS[pocket.color];
-  const detail = overdrawn
-    ? `This pocket is ${money.format(-cents)} short.`
-    : pocket.startingCents > 0
-      ? `Started with ${money.format(pocket.startingCents)}`
-      : null;
+  // The starting amount is part of the balance and is not shown on its own.
+  const detail = overdrawn ? `This pocket is ${money.format(-cents)} short.` : null;
   // Moves show in the whole list; the Spent pill stays expenses (specs/028-move-money).
   const listed = mergeByDate(entriesOfKind(own, selected), selected === null ? ownMoves : []);
   const split = selected === 'expense' ? categorySplit(own, 'expense') : [];
