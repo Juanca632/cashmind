@@ -18,7 +18,7 @@ const COLOR_LABELS: Record<PocketColor, string> = {
 /** The pocket palette as round swatches; the chosen one carries a check (specs/027-spaces). */
 export function ColorChoices({ value, onChange }: { value: PocketColor; onChange: (color: PocketColor) => void }) {
   return (
-    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Colour">
+    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Color">
       {POCKET_COLOR_NAMES.map((color) => {
         const selected = color === value;
         return (

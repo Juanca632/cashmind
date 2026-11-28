@@ -122,7 +122,7 @@ function PocketForm({ pocket, inUse, showAfter }: { pocket: Pocket | null; inUse
 
           <View style={styles.section}>
             <ThemedText type="small" themeColor="textSecondary">
-              Colour
+              Color
             </ThemedText>
             <ColorChoices value={color} onChange={setColor} />
           </View>

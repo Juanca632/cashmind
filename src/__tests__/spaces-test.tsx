@@ -471,15 +471,15 @@ describe('A pocket looks like home', () => {
 });
 
 describe('Recognise each pocket', () => {
-  it('Form: it has "Emoji (optional)" and a "Colour" choice of eight radios, Blue selected by default', async () => {
+  it('Form: it has "Emoji (optional)" and a "Color" choice of eight radios, Blue selected by default', async () => {
     await startApp({ today: TODAY, entries: [salary] });
     await openSpaces();
     await press(/New pocket$/);
 
     expect(screen.getByLabelText('Emoji (optional)')).toBeOnTheScreen();
     expect(screen.getByLabelText('Emoji (optional)').props.maxLength).toBe(8);
-    expect(screen.getByLabelText('Colour').props.accessibilityRole).toBe('radiogroup');
-    const group = within(screen.getByLabelText('Colour'));
+    expect(screen.getByLabelText('Color').props.accessibilityRole).toBe('radiogroup');
+    const group = within(screen.getByLabelText('Color'));
     expect(group.getAllByRole('radio').map((r) => r.props.accessibilityLabel)).toEqual([
       'Blue',
       'Indigo',

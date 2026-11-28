@@ -133,7 +133,7 @@ export function PocketSpace({ pocket }: { pocket: Pocket }) {
           {/* What was ever spent from the pocket, as a filter: a trip's total, over every month. */}
           <View style={styles.sectionTitle}>
             <ThemedText type="smallBold" themeColor="textSecondary">
-              {selected === 'expense' ? 'Spent' : 'Activity'}
+              Activity
             </ThemedText>
             <Pill
               label={`Spent ${money.formatCompact(spentCents)}`}
