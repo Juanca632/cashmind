@@ -5,6 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { CategorySplit } from '@/features/entries/components/category-split';
 import { EntryList } from '@/features/entries/components/entry-list';
+import { useEntriesBefore } from '@/features/entries/hooks/use-entries-before';
 import { useMonthEntries } from '@/features/entries/hooks/use-month-entries';
 import { useMoves } from '@/features/entries/hooks/use-moves';
 import { usePreviousIncome } from '@/features/entries/hooks/use-previous-income';
@@ -26,7 +27,7 @@ import { SavingsCard } from '@/features/home/components/savings-card';
 import { SpaceSelector } from '@/features/home/components/space-selector';
 import { SpendingPaceChart } from '@/features/home/components/spending-pace-chart';
 import { PocketSpace } from '@/features/home/screens/pocket-space';
-import { dailyAllowance, monthFigures, paceSentence, spendingPace, type DailyAllowance, type SpendingPace } from '@/features/home/month-summary';
+import { carriedInto, dailyAllowance, monthFigures, paceSentence, spendingPace, type DailyAllowance, type SpendingPace } from '@/features/home/month-summary';
 import { usePlanVersions } from '@/features/plan/hooks/use-plan-versions';
 import { savingsPercentFor } from '@/features/plan/rules';
 import { ADD_LABELS, KIND_LABELS, type EntryKind } from '@/shared/kinds';
@@ -34,7 +35,7 @@ import { IS_DEMO } from '@/shared/demo';
 import { useMoney } from '@/shared/hooks/use-money';
 import type { Money } from '@/shared/money';
 import { formatMonth, isPastMonth, isValidMonthKey, monthKey } from '@/shared/months';
-import { Hero, Layout, Size } from '@/shared/theme/theme';
+import { Layout, Size } from '@/shared/theme/theme';
 import { hapticSuccess, hapticTick } from '@/shared/haptics';
 import { useToday } from '@/shared/hooks/use-today';
 import { Button } from '@/shared/ui/button';
@@ -105,6 +106,8 @@ function HomeMonth({ today }: { today: Date }) {
   // Reloads the month after a change made on this same screen.
   const [refresh, setRefresh] = useState(0);
   const entries = useMonthEntries(month, refresh);
+  // What Main carries in from earlier months (specs/035-carry-over).
+  const before = useEntriesBefore(month, refresh);
   const previousIncome = usePreviousIncome(month, refresh);
   const moves = useMoves();
   // Which kind of entry the list is showing; null shows all of them.
@@ -117,10 +120,10 @@ function HomeMonth({ today }: { today: Date }) {
   const repeatedFor = useRef<string | null>(null);
   const [repeatedKey, setRepeatedKey] = useState<string | null>(null);
 
-  if (plan.status === 'error' || entries.status === 'error' || previousIncome.status === 'error' || moves.status === 'error') {
+  if (plan.status === 'error' || entries.status === 'error' || before.status === 'error' || previousIncome.status === 'error' || moves.status === 'error') {
     return <DataError topInset />;
   }
-  if (plan.status === 'loading' || entries.status === 'loading' || previousIncome.status === 'loading' || moves.status === 'loading') {
+  if (plan.status === 'loading' || entries.status === 'loading' || before.status === 'loading' || previousIncome.status === 'loading' || moves.status === 'loading') {
     return <ThemedView style={styles.screen} />;
   }
 
@@ -130,7 +133,7 @@ function HomeMonth({ today }: { today: Date }) {
   const counted = monthEntries.filter(countsInMonth);
   const isPast = isPastMonth(month, currentMonth);
   const percent = savingsPercentFor(plan.data, month);
-  const summary = monthFigures(monthEntries, moves.data, percent, month, money.unitCents);
+  const summary = monthFigures(monthEntries, moves.data, percent, month, money.unitCents, carriedInto(before.data, moves.data, month));
   const hasIncome = summary.income > 0;
   // Moves into Main show in the whole list only, not when one kind is picked.
   const lines = selected === null ? mainMoveLines(moves.data, month) : [];
@@ -158,7 +161,7 @@ function HomeMonth({ today }: { today: Date }) {
     setSelected(kind === selected ? null : kind);
   };
   const openNewEntry = (kind?: EntryKind) => router.push({ pathname: '/entry', params: { month, kind } });
-  const overspent = hasIncome && summary.available < 0;
+  const overspent = summary.available < 0;
 
   return (
     <ThemedView style={styles.screen}>
@@ -182,18 +185,15 @@ function HomeMonth({ today }: { today: Date }) {
         </View>
 
         <HeroCard overspent={overspent}>
-            {hasIncome ? (
+            {/* Available always shows, carried money included; a month with no income yet asks for it. */}
+            <View style={styles.hero}>
               <HeroFigure
                 label="Available"
                 cents={summary.available}
                 countKey={month}
-                detail={dailyText(dailyAllowance(summary.available, today, month), money)}
+                detail={hasIncome ? dailyText(dailyAllowance(summary.available, today, month), money) : "Add this month's income"}
               />
-            ) : (
-              <View style={styles.askIncome}>
-                <ThemedText type="heading" style={[styles.centeredText, { color: Hero.text }]}>
-                  Add this month&apos;s income
-                </ThemedText>
+              {hasIncome ? null : (
                 <View style={styles.cardActions}>
                   <Pill variant="hero" label="Add income" onPress={() => openNewEntry('income')} />
                   {previousIncome.data !== null ? (
@@ -206,8 +206,8 @@ function HomeMonth({ today }: { today: Date }) {
                     />
                   ) : null}
                 </View>
-              </View>
-            )}
+              )}
+            </View>
         </HeroCard>
         {/* Under the figure it changes, as Revolut switches accounts under the balance (specs/027-spaces). */}
         <SpaceSelector pocket={null} />
@@ -341,9 +341,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  centeredText: {
-    textAlign: 'center',
-  },
   topRow: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -355,10 +352,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Layout.tightGap,
   },
-  askIncome: {
+  hero: {
     alignItems: 'center',
     gap: Layout.sectionGap,
-    paddingVertical: Layout.itemGap,
   },
   cardActions: {
     flexDirection: 'row',

@@ -80,6 +80,15 @@ export async function getEntriesOfMonth(db: SQLiteDatabase, month: string): Prom
   return rows.map(toEntry);
 }
 
+/** Every entry dated before the month ('YYYY-MM') starts: what Main carries into it (specs/035-carry-over). */
+export async function getEntriesBefore(db: SQLiteDatabase, month: string): Promise<Entry[]> {
+  const rows = await db.getAllAsync<EntryRow>(
+    `SELECT ${COLUMNS} FROM ${FROM_ENTRY} WHERE substr(entry.date, 1, 7) < ? ORDER BY entry.date, entry.id`,
+    month,
+  );
+  return rows.map(toEntry);
+}
+
 /** Entries from the start of `fromMonth` to the end of `toMonth` ('YYYY-MM'), oldest first. */
 export async function getEntriesBetween(db: SQLiteDatabase, fromMonth: string, toMonth: string): Promise<Entry[]> {
   const rows = await db.getAllAsync<EntryRow>(

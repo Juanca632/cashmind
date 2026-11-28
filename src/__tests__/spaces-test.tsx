@@ -115,11 +115,11 @@ describe('Switch between my spaces in one place', () => {
     expect(screen.getByRole('radio', { name: /^Main/ })).not.toBeSelected();
   });
 
-  it('Sheet: without income "Main" shows no figure, and without pockets there is no "In pockets" line', async () => {
-    await startApp({ today: TODAY });
+  it('Sheet: without income "Main" shows what was carried in, and without pockets there is no "In pockets" line', async () => {
+    await startApp({ today: TODAY, entries: [{ date: '2026-10-02', kind: 'income', amountCents: 25000, note: 'Old pay' }] });
     await openSpaces();
 
-    expect(screen.getByRole('radio', { name: exactText('Main') })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: exactText('Main, 250,00 €') })).toBeOnTheScreen();
     expect(screen.queryByText(/^In pockets/)).not.toBeOnTheScreen();
   });
 

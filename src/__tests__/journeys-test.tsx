@@ -84,13 +84,15 @@ describe('Journey: a new month, repeating the last income and browsing back', ()
     expect(screen.getByRole('button', { name: 'Month: December 2026' })).toBeOnTheScreen();
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
     expect(screen.queryByText('November trip')).not.toBeOnTheScreen();
+    // November ended with 1 200,00 left; December shows it at once, before any income (035).
+    await expectAvailable('1 200,00 €');
 
     await press('Repeat last income');
 
     expect(screen.queryByText("Add this month's income")).not.toBeOnTheScreen();
     expect(tile('Income').getByText(exactText('1 500 €'))).toBeOnTheScreen();
     expect(savingsBlock().getByText(partialText('of 375 €'))).toBeOnTheScreen();
-    await expectAvailable('1 500,00 €');
+    await expectAvailable('2 700,00 €');
     expect(screen.queryByText('November trip')).not.toBeOnTheScreen();
 
     await press(/^Month:/);
@@ -103,7 +105,7 @@ describe('Journey: a new month, repeating the last income and browsing back', ()
 
     await press('Back to current month');
     expect(screen.getByRole('button', { name: 'Month: December 2026' })).toBeOnTheScreen();
-    await expectAvailable('1 500,00 €');
+    await expectAvailable('2 700,00 €');
   });
 });
 
@@ -125,6 +127,7 @@ describe('Journey: income edge cases', () => {
     expect(screen).toHavePathname('/');
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
     expect(screen.getByText('Pizza')).toBeOnTheScreen();
+    await expectAvailable('-25,00 €');
   });
 
   it('A past month without income accepts one, and its figures appear there only', async () => {

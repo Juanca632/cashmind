@@ -42,12 +42,13 @@ describe('Income comes from what is recorded', () => {
     expect(savingsBlock().getByText(partialText('of 500 €'))).toBeOnTheScreen();
   });
 
-  it('No income yet: home says "Add this month\'s income" instead of the figures', async () => {
+  it('No income yet: home shows Available 0,00 € with "Add this month\'s income", and hides the figures', async () => {
     await startApp({ today: TODAY });
 
+    expect(screen.getByLabelText(/^Available[:,] 0,00.€/)).toBeOnTheScreen();
     expect(screen.getByText("Add this month's income")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Add income' })).toBeOnTheScreen();
-    expect(screen.queryByLabelText(/^Available: /)).not.toBeOnTheScreen();
+    expect(screen.queryByText('Overview')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Savings' })).not.toBeOnTheScreen();
   });
 
